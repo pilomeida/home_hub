@@ -14,7 +14,7 @@ and dates, the **wiki** for standing facts (each with its sources, its subject a
 papers** for the long tail. A kind of paper gets its own reader only once the same exact question keeps being asked
 about it.
 
-**Now (2026-11-28):** steps 1 to 14 are done (step 14, an email with no file is itself the paper, landed 2026-11-28); step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
+**Now (2026-11-28):** steps 1 to 14 are done (14b, the Hub knows the family again, landed 2026-11-28); step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
 
 **How this file is kept (Pedro, 2026-11-19).** This is the live document that rules execution, updated as work
 happens, not afterwards: a new task is written in before it starts; a change to a task is edited into its entry,
@@ -91,6 +91,13 @@ still goes to Problems as before. Done when: the CREATE order email, sent direct
 as a PDF whose text has the order number, date, product and price; a second copy is a duplicate. A long email whose
 only pictures sit inside its text keeps its words (the pictures are part of it); a short note with a pasted photo
 keeps the photo. ✅ 2026-11-28.
+
+**Step 14b — the Hub knows the family again (found 2026-11-28 on the CREATE order, Pedro: fix it), S.** The guess
+said "Pedro Almeida" was not family: Pedro, Rute, Matias and Vicente had been merged into their full-name records
+and the merge dropped the family mark, so the Hub saw no family at all. A merge now keeps it; a migration marks again
+every person a family alias leads to; a name matches a family member when its words are all in theirs with the same
+first word ("Pedro Almeida" is "Pedro Nuno dos Santos Almeida"), never when two could be meant (Claude, 2026-11-28,
+per Q1). Done when: on a made-up Hub merged like the live one, the family is four people and "Pedro Almeida" is Pedro. ✅ 2026-11-28.
 
 ---
 

@@ -190,6 +190,7 @@ def merge(session: Session, source_id: int, target_id: int) -> Subject:
             session.add(row)
     source.merged_into_id = target.id
     target.confirmed = True
+    target.household = target.household or source.household     # a family member stays one under the kept name
     session.add(source)
     session.add(target)
     return target

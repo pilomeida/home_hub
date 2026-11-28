@@ -135,14 +135,25 @@ def _household_lists() -> tuple[list[str], list[str]]:
 
 
 def _match(value: Optional[str], names: Sequence[str]) -> Optional[str]:
-    from app.services.names import name_key
+    """The listed name `value` is: the same name; else the one name whose words take in all of the value's with the
+    same first word ("Pedro Almeida" and "Pedro" are "Pedro Nuno dos Santos Almeida"), or the reverse ("Pedro
+    Almeida" is "Pedro"); two such names: none (2026-11-28)."""
+    from app.services.names import name_key, name_tokens
     if not value:
         return None
     key = name_key(value)
     for name in names:
-        if name_key(name) == key or (key.split() and name_key(name) == key.split()[0]):
+        if name_key(name) == key:
             return name
-    return None
+    words = name_tokens(value)
+
+    def same_person(name: str) -> bool:
+        theirs = name_tokens(name)
+        if not words or not theirs or words[0] != theirs[0]:
+            return False
+        return set(words) <= set(theirs) or set(theirs) <= set(words)
+    found = [name for name in names if same_person(name)]
+    return found[0] if len(found) == 1 else None
 
 
 def checked_guess(data: dict, family: Sequence[str], rooms: Sequence[str]) -> dict:
