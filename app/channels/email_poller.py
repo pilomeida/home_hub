@@ -145,6 +145,8 @@ async def poll_once(
             mailbox.move(uid, IGNORED_FOLDER)
             report.ignored += 1
             continue
+        if not parsed.attachments and parsed.email_paper is not None:
+            parsed.attachments = [parsed.email_paper]       # the email itself is the paper (PLAN step 14)
         if not parsed.attachments:
             logger.info("ignoring mail without usable attachments from %s: %s", parsed.sender, parsed.subject)
             with session_factory() as session:          # what it did carry is listed under "Not added" (PLAN 1e)
@@ -154,8 +156,8 @@ async def poll_once(
                     report.decorative += skipped.reason == "decorative"
             _note(session_factory, Problem(
                 f"An email wasn't filed: “{parsed.subject[:80]}”.",
-                "It had no attachment the Hub can read (it takes PDFs, photos and short videos).",
-                "Send it again with the document attached as a PDF or photo, not as a link or pasted text."),
+                "It had no attachment the Hub can read and almost no text of its own to keep.",
+                "Send it again with the document attached as a PDF or photo, or forward the email that has the details in it."),
                 ref=f"email:{parsed.message_id}")
             mailbox.move(uid, IGNORED_FOLDER)
             report.ignored += 1

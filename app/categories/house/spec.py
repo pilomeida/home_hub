@@ -36,7 +36,7 @@ SPEC = CategorySpec(
         KindSpec(HouseKind.OUTDOOR_GEAR.value, "Outdoor gear",
                      "Manual or documentation for outdoor equipment (lawnmower, barbecue, garden tools...).", suggested_tier=Tier.LOW, files_as=frozenset({FiledAs.WIKI})),
         KindSpec(HouseKind.WARRANTY_INVOICE.value, "Warranty / invoice",
-                     "A purchase invoice, receipt or warranty certificate for a household item.", suggested_tier=Tier.LOW, reader=read_warranty, files_as=frozenset({FiledAs.WIKI, FiledAs.TODOS}),
+                     "A purchase invoice, receipt, online order confirmation or warranty certificate for a household item.", suggested_tier=Tier.LOW, reader=read_warranty, files_as=frozenset({FiledAs.WIKI, FiledAs.TODOS}),
                      dated_by=dated_by_fields("purchase_date")),
         KindSpec(HouseKind.MAINTENANCE_LOG.value, "Maintenance log",
                      "A service, repair or inspection done on a household item — typed in by hand, "

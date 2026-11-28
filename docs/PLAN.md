@@ -14,7 +14,7 @@ and dates, the **wiki** for standing facts (each with its sources, its subject a
 papers** for the long tail. A kind of paper gets its own reader only once the same exact question keeps being asked
 about it.
 
-**Now (2026-11-26):** steps 1 to 13 are done (step 13, the Home and Overview tidy-up with the chart key, landed 2026-11-26); step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
+**Now (2026-11-28):** steps 1 to 14 are done (step 14, an email with no file is itself the paper, landed 2026-11-28); step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
 
 **How this file is kept (Pedro, 2026-11-19).** This is the live document that rules execution, updated as work
 happens, not afterwards: a new task is written in before it starts; a change to a task is edited into its entry,
@@ -79,6 +79,18 @@ no dead pills. Pedro's questions answered in chat: light = the whole month, dark
 (c) A one-line key under the charts that show a whole month and its same-day part (Pedro, 2026-11-26, changing his
 2026-11-19 "no legend" rule): "Dark: up to the 26th, like this month so far. Light: the whole month.", plus what 1M…24M
 are on Overview; one helper (`charts.key`) replaces the three hand-typed hints (Claude, 2026-11-26, per W2). ✅ 2026-11-26.
+
+**Step 14 — An email with no file is itself the paper (Pedro, 2026-11-28), S.** Order confirmations (and the like)
+arrive forwarded with no attachment, yet prove the purchase: date, product, price, addresses, buyer; they serve for
+warranties. An email from an approved sender with no usable file but with text becomes one paper: a PDF the Hub makes
+from it (who sent it, when, its subject, its text, a forwarded message's own header included), into the Inbox like any
+paper, guessed and approved as usual. Choices (Claude, 2026-11-28): any such email, not only orders (Goal: anything can
+be brought in; Discard is there for the rest); an order confirmation is a House "Warranty / invoice", no new kind (S4);
+the original email stays in the mailbox's Hub-Processed folder. An email with too little text (under 40 characters)
+still goes to Problems as before. Done when: the CREATE order email, sent directly and forwarded, lands in the Inbox
+as a PDF whose text has the order number, date, product and price; a second copy is a duplicate. A long email whose
+only pictures sit inside its text keeps its words (the pictures are part of it); a short note with a pasted photo
+keeps the photo. ✅ 2026-11-28.
 
 ---
 

@@ -30,6 +30,7 @@ _CONTEXT_BODY_CHARS = 500
 class EmailAttachment:
     filename: str
     content: bytes
+    inline: bool = False            # sits inside the email's text (an order's product picture, a pasted photo)
 
 
 @dataclass
@@ -58,6 +59,8 @@ class ParsedEmail:
     # The Gmail account whose forwarding rule sent this mail on ("" if none).
     # Auto-forwarding keeps the bill's own From, so the allowlist checks this too.
     forwarded_by: str = ""
+    # PLAN step 14: an email with no usable file but with text is itself the paper (a PDF made from it).
+    email_paper: Optional[EmailAttachment] = None
 
 
 def _forwarded_by(msg) -> str:
@@ -147,8 +150,21 @@ def parse_email(raw: bytes) -> ParsedEmail:
             if reason:
                 skipped.append(SkippedAttachment(filename=filename, detail=f"Not added: {reason}."))
                 continue
-        attachments.append(EmailAttachment(filename=filename, content=content))
+        attachments.append(EmailAttachment(filename=filename, content=content,
+                                           inline=(part.get_content_disposition() == "inline") or bool(part.get("Content-ID"))))
 
+    paper = None
+    from app.channels.email_paper import LONG_TEXT_CHARS, body_text, email_paper
+    if attachments and all(a.inline for a in attachments) and len(body_text(msg)) >= LONG_TEXT_CHARS:
+        # A long email whose only pictures sit inside its text (an order confirmation's product photos): the email
+        # is the paper, its pictures are part of it. A short note with a pasted photo keeps the photo (2026-10-17).
+        for a in attachments:
+            skipped.append(SkippedAttachment(filename=a.filename, detail="Not added on its own: a picture inside the "
+                                             "email's text; the email itself is kept as the paper, with its words."))
+        attachments = []
+    if not attachments:
+        made = email_paper(msg)
+        paper = EmailAttachment(filename=made[0], content=made[1]) if made else None
     return ParsedEmail(sender=sender, subject=subject, message_id=message_id,
                        context_text=context_text, attachments=attachments, skipped=skipped,
-                       forwarded_by=forwarded_by)
+                       forwarded_by=forwarded_by, email_paper=paper)
