@@ -35,3 +35,4 @@ from app.models.rule import Rule  # noqa: F401
 from app.models.review import ReviewItem  # noqa: F401
 
 from app.models.health import HealthArea, HealthCondition, HealthEntry, HealthEntryCondition, HealthEntryTag, HealthFollowUp, HealthMeasurement, HealthMedication, HealthMedicationChange, HealthNote, HealthOutlineProfile, HealthPerson, HealthTopic, HealthVisit  # noqa: F401
+from app.models.item_paper import ItemPaper  # noqa: F401

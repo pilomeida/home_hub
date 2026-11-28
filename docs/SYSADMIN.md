@@ -292,6 +292,17 @@ Santander Portugal and Revolut are read through **Enable Banking** (Restricted P
 - **The joint account can appear in two logins.** Mapping it twice stores every line twice. The Map page now refuses a Hub account, or an IBAN, that another live connection already feeds, and connecting a second login no longer auto-maps an account that is already fed (`feeding_elsewhere` in `connect.py`). If duplicates ever appear: back up the DB, unmap the link, delete the lines of the wrong account (they carry the bank's reference, so the right account still has them).
 - **A card the bank doesn't return** is loaded from its monthly statements instead: `python scripts/add_rute_card_statements.py <statement PDFs> [--apply] [--app-line DD-MM-YYYY:AMOUNT:TEXT]` (dry run by default). It checks each statement's lines against its own opening and closing balance, keeps each PDF as a document, stores the lines on the card account (charges as bank costs, payments as transfers, purchases in Needs Review), and turns the "Rute card (not itemised)" payments back into transfers. Re-running adds nothing twice. The card's debt on the Hub should equal "Saldo utilizado" in the Santander app.
 
+
+### Web search (papers for what was bought, PLAN step 15)
+
+The job "Papers for what was bought" goes online through **Tavily** (free Researcher plan: 1,000 credits a month,
+no card; one purchase takes about 10 searches). Its key lives in `/srv/home-hub/app/.env` as
+`HUB_TAVILY_API_KEY=tvly-…` (made at app.tavily.com with the Hub's own Google account). Without it the job writes
+one problem ("No manuals or return policies were looked for online") and does nothing else. After adding it:
+`systemctl restart home-hub` (the web app) — the scheduler reads `.env` on every run. The search sees only an
+item's and a shop's names; pages are downloaded with a plain user agent, PDFs kept as they are, web pages made into
+PDFs (`app/categories/house/item_papers.py`, `app/services/web_search.py`).
+
 ---
 
 ## 6c. Google Calendar (appointments)

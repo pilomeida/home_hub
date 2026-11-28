@@ -47,6 +47,7 @@ class ItemCard:
     warranty_assumed: bool = False
     last_serviced: Optional[date] = None
     wiki_page_id: Optional[int] = None
+    notes: list[str] = field(default_factory=list)      # papers taken out of use, and why (PLAN step 15)
 
     @property
     def anchor(self) -> str:
@@ -131,9 +132,14 @@ def build_item_cards(session: Session) -> list[ItemCard]:
         if warranty is not None and (card.warranty_expiry is None or warranty.date > card.warranty_expiry):
             card.warranty_expiry, card.warranty_assumed = warranty.date, warranty.assumed
         card.last_serviced = _later(card.last_serviced, field_date(fields, "service_date"))
+    from app.models.item_paper import ItemPaper
+    removed: dict[str, list[str]] = {}
+    for row in session.exec(select(ItemPaper).where(ItemPaper.removed_at.is_not(None)).order_by(ItemPaper.id)):
+        removed.setdefault(normalize_entity_key(row.item_name), []).append(row.note)
     for card in cards.values():
         page = find_page(session, PageRef(ITEM_PAGE_TYPE, card.name, card.key))
         card.wiki_page_id = page.id if page is not None else None
+        card.notes = removed.get(card.key, [])
     return sorted(cards.values(), key=lambda c: c.name.lower())
 
 

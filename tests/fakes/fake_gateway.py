@@ -47,7 +47,10 @@ class FakeGateway:
     """Same `run(...)` signature as GatewayClient; scripts responses in order.
     Entries in `results` may be dicts (bodies) or GatewayError instances."""
 
-    def __init__(self, results: list | None = None, errors: list[GatewayError] | None = None):
+    def __init__(self, results: list | None = None, errors: list[GatewayError] | None = None, responder=None):
+        # `responder(request) -> body | None`: answers by what is asked (several kinds of call in one run, PLAN
+        # step 15); None falls back to the scripted results.
+        self._responder = responder
         self._bodies = list(results or [])
         self._errors = list(errors or [])
         self.requests: list[dict] = []
@@ -84,6 +87,11 @@ class FakeGateway:
         call_level(sensitivity, redaction)       # the real client's privacy check: a call outside every scope is refused
         if self._errors:
             raise self._errors.pop(0)
+        from app.llm_gateway import GatewayResult
+        if self._responder is not None:
+            body = self._responder(self.requests[-1])
+            if body is not None:
+                return GatewayResult(body)
         if not self._bodies:
             raise AssertionError("FakeGateway ran out of scripted results")
         from app.llm_gateway import GatewayResult

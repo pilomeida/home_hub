@@ -17,6 +17,7 @@ class DocumentSource(str, Enum):
     EMAIL = "email"
     API = "api"
     TELEGRAM = "telegram"
+    WEB = "web"            # found online by the Hub for a purchase (PLAN step 15): a manual, terms, a policy
 
 
 class DocumentStatus(str, Enum):

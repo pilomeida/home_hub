@@ -43,6 +43,15 @@ _CREATE = ("CREATE VIRTUAL TABLE IF NOT EXISTS paper_search USING fts5("
 
 # --- a. the text layer ---------------------------------------------------------------------------
 
+def pdf_text_of_bytes(content: bytes) -> str:
+    """The text a PDF in memory carries, "" when none (PLAN step 15: a return policy found as a PDF)."""
+    try:
+        from pypdf import PdfReader
+        return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(content)).pages)[:_MAX_TEXT_CHARS]
+    except Exception:
+        return ""
+
+
 def pdf_text_of(file_path: str) -> Optional[str]:
     """The text a PDF carries itself, or None when it has none worth using (not a PDF, a scan, unreadable)."""
     if not file_path.lower().endswith(".pdf"):

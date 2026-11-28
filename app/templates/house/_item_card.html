@@ -18,6 +18,7 @@
     </li>
     {% endfor %}
   </ul>
+  {% for note in card.notes %}<p class="item-meta">{{ note }}</p>{% endfor %}
   <p class="item-links">
     {% if card.wiki_page_id %}<a href="/wiki/{{ card.wiki_page_id }}">Item page</a> · {% endif %}
     <a href="/house/upload?category=warranty_invoice&item_name={{ card.name|urlencode }}">Add document</a>

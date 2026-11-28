@@ -280,6 +280,6 @@ async def test_each_lane_runs_only_its_own_jobs_so_a_long_job_never_holds_up_the
     assert calls == ["mail"]
     await scheduler.run_due(session, utc(2026, 10, 15, 6, 0), lane="long")
     assert calls == ["mail", "bank"]
-    assert {k for k, j in registry.JOBS.items() if j.long} == {"backup", "bank_sync", "paper_text",
+    assert {k for k, j in registry.JOBS.items() if j.long} == {"backup", "bank_sync", "paper_text", "item_papers",
                                                                "privacy_selftest", "wiki_lint"}
     assert "mailbox_check" in registry.JOBS and not registry.JOBS["mailbox_check"].long

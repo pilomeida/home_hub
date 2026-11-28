@@ -40,6 +40,8 @@ class Settings:
     HUB_IMAP_PORT: int = int(os.environ.get("HUB_IMAP_PORT") or 993)
     HUB_IMAP_USER: str = os.environ.get("HUB_IMAP_USER") or ""
     HUB_IMAP_PASSWORD: str = os.environ.get("HUB_IMAP_PASSWORD") or ""
+    # The web search service the Hub goes online with for a purchase's papers (PLAN step 15; Tavily, free plan).
+    HUB_TAVILY_API_KEY: str = os.environ.get("HUB_TAVILY_API_KEY") or ""
     HUB_TELEGRAM_BOT_TOKEN: str = os.environ.get("HUB_TELEGRAM_BOT_TOKEN") or ""
     HUB_REMINDER_TELEGRAM_NAME: str = os.environ.get("HUB_REMINDER_TELEGRAM_NAME") or "Pedro"
     PRIVACY_TERMS: str = os.environ.get("HUB_PRIVACY_TERMS") or ""   # "ADDRESS:...;POLICY:..." extra values to hide

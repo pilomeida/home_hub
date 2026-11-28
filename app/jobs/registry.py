@@ -43,6 +43,28 @@ class JobDef:
     long: bool = False
 
 
+async def _run_item_papers(session: Session, trigger: str) -> JobOutcome:
+    """PLAN step 15: papers found online for what was bought; return papers and warranty terms past their date out."""
+    from app.categories.house.item_papers import run_once
+    from app.problems import Problem, record_problem
+    from app.services.web_search import SearchNotConfigured
+    try:
+        run = await run_once(session)
+    except SearchNotConfigured:
+        problem = Problem("No manuals or return policies were looked for online.",
+                          "The Hub has no key for its web search service yet, so it cannot go online.",
+                          "Add the key on the server as HUB_TAVILY_API_KEY (docs/SYSADMIN.md, \"Web search\"); the next "
+                          "run looks for every item bought so far.")
+        record_problem(session, area="House", problem=problem, ref="item-papers:no-key")
+        return JobOutcome("failed", f"{problem.what} {problem.why} {problem.next_step}")
+    done = (f"{run.items} item(s) looked for online: {run.filed} paper(s) filed, {run.not_found} not found; "
+            f"{run.removed} paper(s) past their return period or warranty taken out of use.")
+    if run.problems:
+        return JobOutcome("partial", "Partly done: some pages could not be reached (" + "; ".join(run.problems[:3])
+                          + "). They are looked for again on the next run. " + done)
+    return JobOutcome("ok", done)
+
+
 async def _run_paper_text(session: Session, trigger: str) -> JobOutcome:
     """PLAN step 1a: papers with no text get it (the PDF's own, else the AI reads them at their level, a few a run);
     then the search index is rebuilt, so a change made outside the filing path is caught."""
@@ -143,6 +165,14 @@ JOBS: dict[str, JobDef] = {
                     "low. Then the search is brought up to date.",
         default=Spec(kind="every_n_minutes", every_n=60),
         run=_run_paper_text, quiet_when_ok=True, long=True),
+    "item_papers": JobDef(
+        key="item_papers", label="Papers for what was bought",
+        description="For each item bought (on a House invoice or order), goes online and files its manual, its warranty terms, "
+                    "the shop's return policy and how to return it, under the item. A couple of items each run, to keep the cost "
+                    "low. Return papers are taken out of use when the return period ends, warranty terms when the warranty "
+                    "ends, each leaving a dated note on the item.",
+        default=Spec(kind="every_n_minutes", every_n=60),
+        run=_run_item_papers, quiet_when_ok=True, long=True),
     "privacy_selftest": JobDef(
         key="privacy_selftest", label="Privacy self-test",
         description="Every night, proves that the privacy rules still hold: a document with no level reads as nothing, and a "

@@ -43,7 +43,9 @@ USE_TABLES = frozenset({
 # `paper_texts` is the paper's own text (PLAN step 1): part of the paper, not a use of it; search shows only filed papers.
 # `paper_types` names the paper whose approval created an area or kind (PLAN step 12a): where it came from, not a use.
 # `paper_items` are the items a paper lists (PLAN step 12d): part of the paper, shown only while it is filed.
-HISTORY_TABLES = frozenset({"inbox_items", "inbox_skips", "wiki_log", "paper_texts", "paper_types", "paper_items"})
+# `item_papers` is what was looked for online for an item bought, and found (PLAN step 15): its history.
+HISTORY_TABLES = frozenset({"inbox_items", "inbox_skips", "wiki_log", "paper_texts", "paper_types", "paper_items",
+                            "item_papers"})
 
 
 @dataclass(frozen=True)

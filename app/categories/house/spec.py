@@ -14,6 +14,9 @@ from app.privacy.tiers import Tier
 _WARRANTY = frozenset({HouseKind.WARRANTY_INVOICE.value})
 _MAINTENANCE = frozenset({HouseKind.MAINTENANCE_LOG.value})
 _FLOOR_PLAN = frozenset({HouseKind.FLOOR_PLAN.value})
+_RETURN = frozenset({HouseKind.RETURN_POLICY.value})
+_FOUND_ONLINE = frozenset({HouseKind.HOUSE_APPLIANCE.value, HouseKind.OUTDOOR_GEAR.value,
+                           HouseKind.WARRANTY_TERMS.value, HouseKind.RETURN_POLICY.value})
 
 def _room_options(session):
     from app.services.household import room_options     # lazy: the household service imports the subjects service
@@ -38,6 +41,13 @@ SPEC = CategorySpec(
         KindSpec(HouseKind.WARRANTY_INVOICE.value, "Warranty / invoice",
                      "A purchase invoice, receipt, online order confirmation or warranty certificate for a household item.", suggested_tier=Tier.LOW, reader=read_warranty, files_as=frozenset({FiledAs.WIKI, FiledAs.TODOS}),
                      dated_by=dated_by_fields("purchase_date")),
+        KindSpec(HouseKind.WARRANTY_TERMS.value, "Warranty terms",
+                     "The maker's or shop's warranty conditions for a household item: what is covered, for how long, "
+                     "how to claim. Found online by the Hub for a purchase, or sent in.", suggested_tier=Tier.LOW,
+                     files_as=frozenset({FiledAs.WIKI})),
+        KindSpec(HouseKind.RETURN_POLICY.value, "Return policy",
+                     "A shop's return policy, or its instructions for returning an order. Found online by the Hub for "
+                     "a purchase, or sent in.", suggested_tier=Tier.LOW, files_as=frozenset({FiledAs.WIKI})),
         KindSpec(HouseKind.MAINTENANCE_LOG.value, "Maintenance log",
                      "A service, repair or inspection done on a household item — typed in by hand, "
                      "optionally with its receipt or report attached.", kind=SourceKind.RECORD, suggested_tier=Tier.LOW, files_as=frozenset({FiledAs.WIKI}),
@@ -58,6 +68,10 @@ SPEC = CategorySpec(
         FieldSpec("purchase_date", "Purchase / invoice date", FieldKind.DATE, kinds=_WARRANTY,
                   help="Used to assume Portugal's 3-year legal guarantee when no expiry date is stated."),
         FieldSpec("service_date", "Service date", FieldKind.DATE, kinds=_MAINTENANCE, required=True),
+        FieldSpec("return_until", "Can be returned until", FieldKind.DATE, kinds=_RETURN,
+                  help="The last day of the return period; after it the Hub takes this paper out of use."),
+        FieldSpec("source_url", "Found at", FieldKind.TEXT, kinds=_FOUND_ONLINE,
+                  help="The web page the Hub took this paper from."),
         FieldSpec("notes", "Notes", FieldKind.LONGTEXT, kinds=_MAINTENANCE),
         FieldSpec("system_type", "System", FieldKind.SUGGEST, kinds=_FLOOR_PLAN, required=True,
                   help="e.g. Pipes, Sewage, Electricity, Floor material."),

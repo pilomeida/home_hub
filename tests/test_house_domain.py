@@ -54,7 +54,7 @@ def test_registry_lists_financials_house_insurance_health_then_the_step_8_areas(
     spec = registry.get_spec(Category.HOUSE)
     assert spec.home_url == "/house"
     assert [c.value for c in spec.kinds] == [
-        "house_appliance", "outdoor_gear", "warranty_invoice", "maintenance_log", "floor_plan", "ownership_document",
+        "house_appliance", "outdoor_gear", "warranty_invoice", "warranty_terms", "return_policy", "maintenance_log", "floor_plan", "ownership_document",
     ]
 
 
