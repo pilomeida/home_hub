@@ -52,9 +52,9 @@ async def _run_item_papers(session: Session, trigger: str) -> JobOutcome:
         run = await run_once(session)
     except SearchNotConfigured:
         problem = Problem("No manuals or return policies were looked for online.",
-                          "The Hub has no key for its web search service yet, so it cannot go online.",
-                          "Add the key on the server as HUB_TAVILY_API_KEY (docs/SYSADMIN.md, \"Web search\"); the next "
-                          "run looks for every item bought so far.")
+                          "The AI gateway (llmsel) answered that it cannot search the web: it has no OpenRouter key.",
+                          "Check the gateway's OPENROUTER_API_KEY (docs/SYSADMIN.md, \"Web search\"); the next run looks "
+                          "for every item bought so far.")
         record_problem(session, area="House", problem=problem, ref="item-papers:no-key")
         return JobOutcome("failed", f"{problem.what} {problem.why} {problem.next_step}")
     done = (f"{run.items} item(s) looked for online: {run.filed} paper(s) filed, {run.not_found} not found; "

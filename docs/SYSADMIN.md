@@ -295,13 +295,13 @@ Santander Portugal and Revolut are read through **Enable Banking** (Restricted P
 
 ### Web search (papers for what was bought, PLAN step 15)
 
-The job "Papers for what was bought" goes online through **Tavily** (free Researcher plan: 1,000 credits a month,
-no card; one purchase takes about 10 searches). Its key lives in `/srv/home-hub/app/.env` as
-`HUB_TAVILY_API_KEY=tvly-…` (made at app.tavily.com with the Hub's own Google account). Without it the job writes
-one problem ("No manuals or return policies were looked for online") and does nothing else. After adding it:
-`systemctl restart home-hub` (the web app) — the scheduler reads `.env` on every run. The search sees only an
-item's and a shop's names; pages are downloaded with a plain user agent, PDFs kept as they are, web pages made into
-PDFs (`app/categories/house/item_papers.py`, `app/services/web_search.py`).
+The job "Papers for what was bought" searches through the **llmsel gateway's own search door** (`POST /search`,
+llmsel's `docs/WORKER_CONTRACT.md`, "Web search"): one search phrase in (an item's and a shop's names, nothing
+else; the gateway refuses more), OpenRouter's web search with the Exa engine out, about $0.007 a search, each one
+in llmsel's usage log and under its spending cap. No key in the Hub. If the gateway has no OpenRouter key the job
+writes one problem ("No manuals or return policies were looked for online"). The pages found are downloaded by the
+Hub itself with a plain user agent; PDFs kept as they are, web pages made into PDFs
+(`app/categories/house/item_papers.py`, `app/services/web_search.py`).
 
 ---
 

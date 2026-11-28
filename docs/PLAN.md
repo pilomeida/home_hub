@@ -14,7 +14,7 @@ and dates, the **wiki** for standing facts (each with its sources, its subject a
 papers** for the long tail. A kind of paper gets its own reader only once the same exact question keeps being asked
 about it.
 
-**Now (2026-11-28):** step 15 (a purchase brings its own papers) is built and deployed and waits for the search key (section 2); steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
+**Now (2026-11-28):** step 15d (the search through llmsel) in progress; 15a–c built; steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
 
 **How this file is kept (Pedro, 2026-11-19).** This is the live document that rules execution, updated as work
 happens, not afterwards: a new task is written in before it starts; a change to a task is edited into its entry,
@@ -105,8 +105,11 @@ as what it is, under the item, so the wiki and Ask can answer any question about
 out of use once the return period ends, and warranty terms once the warranty ends, each leaving a dated note on the
 item ("removed: the return period ended on …"). Pedro's choices (2026-11-28): the Hub goes online for this on its
 own; "instructions" in the removal rule means the return instructions, not the manual (the manual stays).
-Claude's choices (2026-11-28): the search service is Tavily (free, no card, 1,000 searches a month; a purchase takes
-about 10), its key on the server is Pedro's to add (W4: an account); what is found becomes an ordinary paper (a PDF
+Search (Pedro, 2026-11-28, after checking the setup): through the llmsel gateway, not a new account: a search door of
+its own (POST /search) that takes one search phrase and nothing else, so no family paper can reach a search engine
+(the reason for llmsel's no-add-ons rule, which stays for every other call); OpenRouter's web search, Exa engine,
+about €0.006 a search, about €0.05 a purchase, in llmsel's usage log and under its cap.
+Claude's choices (2026-11-28): what is found becomes an ordinary paper (a PDF
 kept as it is, a web page made into a PDF as in step 14), filed straight away, no Inbox, with where it came from;
 manuals file as the item's own kind (House appliance / Outdoor gear), two new kinds "Warranty terms" and "Return
 policy" (each with its own question: until when, S4); the return period is read from the policy by the AI and
@@ -122,7 +125,7 @@ item's wiki page, sourced by the purchase paper. Products first (items on a Hous
   find_sources). ✅ 2026-11-28.
 - 15c Removal: the same job takes out of use the return papers past their date and warranty terms past the warranty
   end, and writes the note (on the item's wiki page and its House card). ✅ 2026-11-28.
-- Waiting on Pedro: a Tavily key on the server (`HUB_TAVILY_API_KEY`); until then the job says so on Problems.
+- 15d The search through llmsel (2026-11-28): llmsel's POST /search, the Hub's search client on it, Tavily removed.
 Done when: on a made-up Hub, an order confirmation for an air fryer gets its manual, warranty terms and return
 policy filed under the air fryer, Ask answers "how long can I return it?" from them, and after the return date the
 return policy is out of use with its note.
@@ -134,7 +137,6 @@ Each needs his hands or his call; nothing in section 1 waits on them unless it s
 brackets); tick off here when done.
 | What | Unblocks |
 |---|---|
-| Make a free Tavily account (app.tavily.com, no card) with the Hub's Google account and add its key on the server as `HUB_TAVILY_API_KEY` (docs/SYSADMIN.md, "Web search"); then set the level of the two new kinds Warranty terms and Return policy on /privacy (2026-11-28) | Step 15 runs live: manuals, warranty terms and return policies for what was bought |
 | Look at what step 12 did: the 69 Inbox papers on their new cards (approve each; the AEG invoice no longer needs an item name), and a few renamed papers on Papers (each shows "came in as" its old name) (2026-11-24) | Step 12 seen by Pedro |
 | Renew Rute's Santander access; ask her to look for a card/data-sharing setting in her Santander app (her card 5990 is not returned) (2026-11-03) | Her card in the feed; else her monthly statements stay the route |
 | Emanuel's €15,000: when it was received, and anything paid back before 2025-10-10. Eduardo's balance before 2025-10-10 (2026-11-03) | Loans shown correctly |

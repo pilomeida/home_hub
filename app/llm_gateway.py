@@ -140,6 +140,11 @@ class GatewayClient:
         unchanged; a key set to None means "inherit the standard value again"."""
         return await self._call("PUT", f"/worker/pairings/{workload_type}", overrides)
 
+    async def search(self, query: str, max_results: int = 5) -> list[dict]:
+        """A web search through the gateway's own door (POST /search, PLAN step 15): only the phrase goes out, so a
+        caller must never put a person's details or a paper's text in it. [{url, title, snippet}]."""
+        return (await self._post("/search", {"query": query, "max_results": max_results})).get("results") or []
+
     async def _post(self, path: str, payload: dict) -> dict:
         return await self._call("POST", path, payload)
 

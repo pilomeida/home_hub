@@ -190,32 +190,42 @@ async def test_a_pick_outside_the_results_is_nothing_found(session, order, files
 
 
 @pytest.mark.asyncio
-async def test_without_a_search_key_the_job_says_what_to_do(session, order, monkeypatch):
-    from app.config import settings
+async def test_when_the_gateway_cannot_search_the_job_says_what_to_do(session, order):
     from app.jobs.registry import JOBS
+    from app.llm_gateway import GatewayError
     from app.models.schedule import ProblemEntry
-    monkeypatch.setattr(settings, "HUB_TAVILY_API_KEY", "")
-    outcome = await JOBS["item_papers"].run(session, "manual")
-    assert outcome.outcome == "failed" and "HUB_TAVILY_API_KEY" in outcome.summary
+    fake = FakeGateway(responder=_answers, searches=[GatewayError(503, "Web search is not available")])
+    set_gateway_provider(lambda: fake)
+    try:
+        outcome = await JOBS["item_papers"].run(session, "manual")
+    finally:
+        set_gateway_provider(None)
+    assert outcome.outcome == "failed" and "OPENROUTER_API_KEY" in outcome.summary
     problem = session.exec(select(ProblemEntry)).one()
     assert problem.what == "No manuals or return policies were looked for online."
 
 
 @pytest.mark.asyncio
-async def test_the_search_client_reads_results_and_refuses_a_large_file():
+async def test_the_search_goes_through_the_gateway_and_the_hub_downloads_the_page():
     import httpx
-    from app.services.web_search import TavilyClient, WebError
+    from app.llm_gateway import GatewayClient
+    from app.services.web_search import GatewaySearch, WebError
+    sent = []
 
-    def answer(request):
-        if request.url.path == "/search":
-            assert request.headers["Authorization"] == "Bearer k" and json.loads(request.content)["query"] == "q"
-            return httpx.Response(200, json={"results": [{"url": "https://a.example/m.pdf", "title": "M", "content": "c"},
-                                                         {"url": "javascript:x", "title": "bad"}]})
+    def gateway(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"results": [{"url": "https://a.example/m.pdf", "title": "M", "snippet": "c"},
+                                                     {"url": "javascript:x", "title": "bad", "snippet": ""}],
+                                         "cost_usd": 0.007, "cost_is_estimate": False})
+
+    def web(request):
         if request.url.path == "/big.pdf":
             return httpx.Response(200, content=b"x" * (26 * 1024 * 1024), headers={"content-type": "application/pdf"})
         return httpx.Response(404)
-    client = TavilyClient("k", transport=httpx.MockTransport(answer))
-    assert [f.url for f in await client.search("q")] == ["https://a.example/m.pdf"]
+    client = GatewaySearch(GatewayClient("http://gw", "t", transport=httpx.MockTransport(gateway)),
+                           transport=httpx.MockTransport(web))
+    assert [f.url for f in await client.search("Cosori manual pdf")] == ["https://a.example/m.pdf"]
+    assert sent == [{"query": "Cosori manual pdf", "max_results": 5}]          # only the phrase goes out
     with pytest.raises(WebError, match="larger than 25 MB"):
         await client.download("https://a.example/big.pdf")
     with pytest.raises(WebError, match="404"):

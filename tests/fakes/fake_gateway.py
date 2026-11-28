@@ -47,7 +47,11 @@ class FakeGateway:
     """Same `run(...)` signature as GatewayClient; scripts responses in order.
     Entries in `results` may be dicts (bodies) or GatewayError instances."""
 
-    def __init__(self, results: list | None = None, errors: list[GatewayError] | None = None, responder=None):
+    def __init__(self, results: list | None = None, errors: list[GatewayError] | None = None, responder=None,
+                 searches: list | None = None):
+        # `searches`: what `search` answers, in order (a list of result dicts, or a GatewayError to raise).
+        self._searches = list(searches or [])
+        self.search_requests: list[dict] = []
         # `responder(request) -> body | None`: answers by what is asked (several kinds of call in one run, PLAN
         # step 15); None falls back to the scripted results.
         self._responder = responder
@@ -97,3 +101,13 @@ class FakeGateway:
         from app.llm_gateway import GatewayResult
 
         return GatewayResult(self._bodies.pop(0))
+
+
+    async def search(self, query: str, max_results: int = 5) -> list:
+        self.search_requests.append({"query": query, "max_results": max_results})
+        if not self._searches:
+            raise AssertionError("FakeGateway ran out of scripted searches")
+        answer = self._searches.pop(0)
+        if isinstance(answer, GatewayError):
+            raise answer
+        return answer
