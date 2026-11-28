@@ -14,7 +14,7 @@ and dates, the **wiki** for standing facts (each with its sources, its subject a
 papers** for the long tail. A kind of paper gets its own reader only once the same exact question keeps being asked
 about it.
 
-**Now (2026-11-28):** step 15d (the search through llmsel) in progress; 15a–c built; steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
+**Now (2026-11-28):** step 15 is built and live; its first run on a purchase waits for Pedro to approve the CREATE order (#278) or the AEG invoice (#100) in the Inbox; steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
 
 **How this file is kept (Pedro, 2026-11-19).** This is the live document that rules execution, updated as work
 happens, not afterwards: a new task is written in before it starts; a change to a task is edited into its entry,
@@ -126,6 +126,9 @@ item's wiki page, sourced by the purchase paper. Products first (items on a Hous
 - 15c Removal: the same job takes out of use the return papers past their date and warranty terms past the warranty
   end, and writes the note (on the item's wiki page and its House card). ✅ 2026-11-28.
 - 15d The search through llmsel (2026-11-28): llmsel's POST /search, the Hub's search client on it, Tavily removed.
+  ✅ 2026-11-28 (llmsel a9edeb7 and two fixes; Hub e1ce621); a live search returned 5 pages, billed $0.0073.
+  Not yet run on a purchase: no House purchase is filed yet (the CREATE order #278 and the AEG invoice #100 wait in
+  the Inbox).
 Done when: on a made-up Hub, an order confirmation for an air fryer gets its manual, warranty terms and return
 policy filed under the air fryer, Ask answers "how long can I return it?" from them, and after the return date the
 return policy is out of use with its note.
@@ -137,6 +140,7 @@ Each needs his hands or his call; nothing in section 1 waits on them unless it s
 brackets); tick off here when done.
 | What | Unblocks |
 |---|---|
+| Approve the CREATE air-fryer order (#278) and the AEG invoice (#100) in the Inbox: the first House purchases, so step 15 looks for their manuals, warranty terms and return policies within the hour; then look at what it filed on the House page (2026-11-28) | Step 15 seen working |
 | Look at what step 12 did: the 69 Inbox papers on their new cards (approve each; the AEG invoice no longer needs an item name), and a few renamed papers on Papers (each shows "came in as" its old name) (2026-11-24) | Step 12 seen by Pedro |
 | Renew Rute's Santander access; ask her to look for a card/data-sharing setting in her Santander app (her card 5990 is not returned) (2026-11-03) | Her card in the feed; else her monthly statements stay the route |
 | Emanuel's €15,000: when it was received, and anything paid back before 2025-10-10. Eduardo's balance before 2025-10-10 (2026-11-03) | Loans shown correctly |
