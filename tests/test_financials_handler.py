@@ -602,10 +602,11 @@ async def test_process_financials_document_bill_dedup_still_works_when_prior_doc
 
 from app.models.utility_reading import UtilityReading, UtilityType
 from app.services.extraction import ExtractedUtilityDetail
+from tests.fakes.utility_bills import bill_response, reader_answering
 
 
 @pytest.mark.asyncio
-async def test_ingest_bill_creates_utility_reading_for_electricity_category(session, monkeypatch, tmp_path):
+async def test_ingest_bill_creates_utility_reading_for_electricity_category(session, monkeypatch, tmp_path, levels_not_binding):
     document = _make_document(session, tmp_path, filename="edp.pdf", content_hash="hash-util-1")
 
     extracted = ExtractedBill(
@@ -616,13 +617,7 @@ async def test_ingest_bill_creates_utility_reading_for_electricity_category(sess
     async def fake_extract_bill(file_path, gateway=None):
         return extracted
 
-    async def fake_extract_utility_detail(file_path, utility_type, client=None):
-        return ExtractedUtilityDetail(
-            period_label="2026-07", billing_period_start=date(2026, 6, 26),
-            billing_period_end=date(2026, 7, 25), invoice_number="FA CO26/42 105",
-            consumption_value=401.0, consumption_unit="kWh",
-            energy_cost=56.5, power_cost=4.54, fees_taxes_cost=12.99, vat_cost=10.97,
-        )
+    fake_extract_utility_detail = reader_answering(bill_response(total=85.0, consumption=401.0))
 
     async def fake_ingest_into_wiki(session, document, context=None, **kwargs):
         return None
@@ -644,10 +639,11 @@ async def test_ingest_bill_creates_utility_reading_for_electricity_category(sess
     assert reading.consumption_value == 401.0
     assert reading.cost_total == 85.0
     assert reading.cost_per_unit == pytest.approx(85.0 / 401.0)
+    assert reading.check_status == "ok" and reading.check_reason is None     # its lines add up (PLAN step 17)
 
 
 @pytest.mark.asyncio
-async def test_ingest_bill_creates_utility_reading_for_water_category(session, monkeypatch, tmp_path):
+async def test_ingest_bill_creates_utility_reading_for_water_category(session, monkeypatch, tmp_path, levels_not_binding):
     document = _make_document(session, tmp_path, filename="water-bill.pdf", content_hash="hash-util-water")
 
     extracted = ExtractedBill(
@@ -658,12 +654,8 @@ async def test_ingest_bill_creates_utility_reading_for_water_category(session, m
     async def fake_extract_bill(file_path, gateway=None):
         return extracted
 
-    async def fake_extract_utility_detail(file_path, utility_type, client=None):
-        return ExtractedUtilityDetail(
-            period_label="2026-07", billing_period_start=None, billing_period_end=None,
-            invoice_number="INV-001", consumption_value=12.0, consumption_unit="m3",
-            energy_cost=None, power_cost=None, fees_taxes_cost=None, vat_cost=None,
-        )
+    fake_extract_utility_detail = reader_answering(bill_response(total=20.0, consumption=12.0, unit="m3",
+                                                                 invoice="INV-001", supplier="EPAL"))
 
     async def fake_ingest_into_wiki(session, document, context=None, **kwargs):
         return None

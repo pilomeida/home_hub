@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 
 from app.db import get_session
 from app.models.utility_reading import UtilityReading, UtilityType
+from app.services.utility_store import shown
 from app.templating import templates
 
 router = APIRouter(prefix="/financials/utilities", tags=["utilities"])
@@ -46,9 +47,11 @@ async def utility_tab(request: Request, tab: str, session: Session = Depends(get
         .where(UtilityReading.utility_type == _VALID_TABS[tab])
         .order_by(UtilityReading.period_label)
     ).all()
+    held = [r for r in readings if not shown(r)]          # a bill whose checks failed waits on "Waiting for you" (step 17)
+    readings = [r for r in readings if shown(r)]
 
     return templates.TemplateResponse(
         request,
         "utilities/tab.html",
-        {"active_tab": tab, "readings": readings, "charts": _build_charts(readings)},
+        {"active_tab": tab, "readings": readings, "charts": _build_charts(readings), "held": len(held)},
     )

@@ -85,8 +85,8 @@ async def test_extract_utility_detail_uses_gateway_wire_shape(tmp_path):
     fake = FakeGateway([_text_result(json.dumps({"period_label": "2026-07"}))])
     await extract_utility_detail(str(pdf_path), "electricity", gateway=fake)
     _assert_gateway_wire(
-        fake.requests[0], "vision_extraction", "Extract the electricity consumption/cost detail as JSON.",
-        {"period_label"},
+        fake.requests[0], "vision_extraction", "Copy out this electricity bill as JSON.",
+        {"period_label", "lines", "meter_readings", "total_ex_vat", "vat", "total"},
     )
     props = fake.requests[0]["response_schema"]["properties"]
     assert props["consumption_value"]["type"] == ["number", "null"]

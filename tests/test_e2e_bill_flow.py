@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import app.categories.financials.handler as pipeline_module
 import app.services.wiki_engine as wiki_engine_module
-from app.services.extraction import ExtractedBill, ExtractedStatement, ExtractedTransaction, ExtractedUtilityDetail
+from app.services.extraction import ExtractedBill, ExtractedStatement, ExtractedTransaction
 
 
 from tests.fakes.fake_gateway import FakeGateway
@@ -165,12 +165,14 @@ def test_electricity_bill_upload_appears_in_utilities_tab(client, monkeypatch):
             due_date=None, paid_date=None, statement_period="2026-07",
         )
 
+    from app.services.extraction import extract_utility_detail as real_reader
+    from tests.fakes.fake_gateway import FakeGateway, gateway_text_result
+    from tests.fakes.utility_bills import bill_response
+
     async def fake_extract_utility_detail(file_path, utility_type, gateway=None):
-        return ExtractedUtilityDetail(
-            period_label="2026-07", billing_period_start=None, billing_period_end=None,
-            invoice_number="FA CO26/42 105", consumption_value=401.0, consumption_unit="kWh",
-            energy_cost=56.5, power_cost=4.54, fees_taxes_cost=12.99, vat_cost=10.97,
-        )
+        # the production reader on a bill whose lines, meter readings and totals add up (PLAN step 17)
+        answer = gateway_text_result(json.dumps(bill_response(total=85.0, consumption=401.0)))
+        return await real_reader(file_path, utility_type, gateway=FakeGateway([answer]))
 
     async def fake_ingest_into_wiki(session, document, context=None, **kwargs):
         return None

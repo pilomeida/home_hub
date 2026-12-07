@@ -17,10 +17,11 @@ static_dir = Path("app/static")
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 from app.routers import (  # noqa: E402
-    ask, bank, bills, coming_up, dashboard, subjects, documents, education, health, house, inbox, identity, insurance, loans, money, areas, pets, privacy, problems, schedules, search, settings, to_check, todos, transactions, utilities, vehicles, waiting, wiki, wiki_lint,
+    ask, bank, bills, coming_up, dashboard, electricity_review, subjects, documents, education, health, house, inbox, identity, insurance, loans, money, areas, pets, privacy, problems, schedules, search, settings, to_check, todos, transactions, utilities, vehicles, waiting, wiki, wiki_lint,
 )
 
 app.include_router(dashboard.router)
+app.include_router(electricity_review.router)
 app.include_router(ask.router)
 app.include_router(bank.router)
 app.include_router(bills.router)

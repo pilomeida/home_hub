@@ -31,6 +31,7 @@ from app.services.schedule import LISBON
 BANK_EXPIRED, JOB_FAILING, BILL_DUE, LOAN_FLAG = "bank_expired", "job_failing", "bill_due", "loan_flag"
 FOLLOW_UP_DUE = "follow_up_due"         # PLAN step 7b: a Health follow-up's reminder has come (told once)
 PAPER_DATE_DUE = "paper_date_due"       # PLAN step 8: a paper's date reminder (expiry, inspection...) has come (once)
+REVIEW_READY = "review_ready"           # PLAN step 18f: a quarter's electricity review has landed (told once)
 BILL_DAYS = 3
 FAILED_RUNS = 2                         # "keeps failing": this many scheduled runs in a row did not work
 REMIND_AFTER = timedelta(days=3)
@@ -119,9 +120,17 @@ def _paper_dates_due(session: Session, today: date) -> list[Found]:
     return found
 
 
+def _reviews_ready(session: Session) -> list[Found]:
+    """A quarter's electricity review has landed and its reader has not gone through it yet."""
+    from app.models.electricity_review import ElectricityReview
+    rows = session.exec(select(ElectricityReview).where(ElectricityReview.acknowledged_at == None)).all()  # noqa: E711
+    return [Found(REVIEW_READY, f"electricity-review:{r.id}:{r.landed_at.isoformat()}",
+                  f"The electricity review for {r.quarter} is ready to read: see Home.", "/") for r in rows]
+
+
 def current(session: Session, today: date) -> list[Found]:
     return (_bank_expired(session) + _jobs_failing(session) + _bills_due(session, today) + _loan_flags(session)
-            + _follow_ups_due(session, today) + _paper_dates_due(session, today))
+            + _follow_ups_due(session, today) + _paper_dates_due(session, today) + _reviews_ready(session))
 
 
 def quiet(now_lisbon: datetime) -> bool:

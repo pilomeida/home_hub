@@ -1,0 +1,21 @@
+{
+  "name": "EDP Eletricidade DD+FE - Digital (20% off for 12 months)",
+  "supplier": "EDP Comercial",
+  "url": "https://www.edp.pt/particulares/energia/tarifarios/",
+  "priced_on": "2026-01-14",
+  "documents": ["2026-01-14 EDP Eletricidade DD+FE Digital - ficha normalizada.pdf",
+                "2026-01-14 EDP Oferta Digital 20 - tarifario.pdf"],
+  "power_kva": 6.9,
+  "discounted": {"per_day": 0.4624, "per_kwh": {"single": 0.1337}},
+  "full": {"per_day": 0.578, "per_kwh": {"single": 0.1671}},
+  "discount_months": 12,
+  "lock_in_months": 0,
+  "conditions": ["direct debit and e-invoice", "new clients only", "social tariff discount applies on top"],
+  "examples": [
+    {"prices": "discounted", "kwh_month": 100, "total_month": 27.43},
+    {"prices": "discounted", "kwh_month": 225, "total_month": 44.14},
+    {"prices": "full", "kwh_month": 100, "total_month": 34.29},
+    {"prices": "full", "kwh_month": 225, "total_month": 55.17}
+  ],
+  "notes": "Prices before VAT, 6.9 kVA single-rate. The ficha's examples are before VAT and levies, on a month of 30.4 days."
+}

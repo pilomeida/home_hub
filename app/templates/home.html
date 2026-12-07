@@ -23,6 +23,19 @@
     </form>
   </section>
 
+  {% for r in home.reviews %}
+  <section class="card tint2">
+    <div class="card-h"><span>Electricity review, {{ r.quarter }}: ready to read</span><span class="chip">landed {{ r.landed_at.date().isoformat() }}</span></div>
+    <p>{{ r.summary }}</p>
+    <p class="sub">{% if r.deck_url %}<a href="{{ r.deck_url }}" target="_blank" rel="noopener">Open the deck ›</a>{% endif %}
+      {% if r.workbook_path %} · The workbook, on your computer: {{ r.workbook_path }}{% endif %}</p>
+    <form method="post" action="/electricity-review/{{ r.id }}/done">
+      <button type="submit" class="btn pri">I've gone through it</button>
+      <span class="sub">It stays here until you press this.</span>
+    </form>
+  </section>
+  {% endfor %}
+
   <div class="g2a">
     <section class="card">
       <div class="card-h"><span>Money this month</span><a class="card-r" href="/overview">Open ›</a></div>

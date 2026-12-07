@@ -52,3 +52,9 @@ class CloudflareAccessMiddleware(BaseHTTPMiddleware):
 
         request.state.user_email = claims.get("email", "unknown")
         return await call_next(request)
+
+
+def current_email(request: Request) -> str | None:
+    """The signed-in person's email (Cloudflare Access), or None when there is none (local runs, tests)."""
+    email = getattr(request.state, "user_email", None)
+    return None if email in (None, "unknown") else email

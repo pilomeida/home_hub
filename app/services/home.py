@@ -95,6 +95,7 @@ class HomeData:
     available: Optional[Available]
     coming: list[ComingLine] = field(default_factory=list)
     waiting: list[WaitingCard] = field(default_factory=list)
+    reviews: list = field(default_factory=list)     # electricity reviews this person has not gone through (step 18f)
 
     @property
     def waiting_total(self) -> int:
@@ -159,12 +160,13 @@ def waiting_cards(session: Session) -> list[WaitingCard]:
     ]
 
 
-def home_data(session: Session, today: Optional[date] = None) -> HomeData:
+def home_data(session: Session, today: Optional[date] = None, viewer: Optional[str] = None) -> HomeData:
+    from app.services.electricity_reviews import waiting_for
     today = today or date.today()
     review.sync(session)
     earnings, spending = money_this_month(session, today)
     return HomeData(today, earnings, spending, available(session, today), coming_lines(session, today),
-                    waiting_cards(session))
+                    waiting_cards(session), waiting_for(session, viewer))
 
 
 __all__ = ["HomeData", "MoneyBlock", "Available", "ComingLine", "WaitingCard", "home_data", "money_this_month",

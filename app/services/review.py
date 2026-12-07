@@ -650,10 +650,65 @@ HANDLERS["health_doubts"] = _answer_health_doubts
 HANDLERS["merchant"] = _answer_merchant
 HANDLERS["to_check_line"] = _answer_to_check_line
 HANDLERS["statement_mismatch"] = _answer_statement_mismatch
+# --- utility bills whose checks failed (PLAN step 17) -----------------------------------------------------
+
+UTILITY_CHECK = "utility_check"
+READ_AGAIN = "read_again"
+
+
+def _utility_checks(session: Session) -> None:
+    """A utility bill whose lines do not add up (or do not match its meter readings) waits for a person; it stays
+    off the Utilities page until accepted or read again."""
+    from app.models.utility_reading import CHECK_FAILED, UtilityReading
+    rows = session.exec(select(UtilityReading).where(UtilityReading.check_status == CHECK_FAILED,
+                                                     UtilityReading.accepted_at == None,          # noqa: E711
+                                                     UtilityReading.reread_requested == False))   # noqa: E712
+    refs, existing = set(), _open_refs(session, UTILITY_CHECK)
+    for r in rows:
+        ref = f"utility_reading:{r.id}"
+        refs.add(ref)
+        if ref not in existing:
+            from app.categories.registry import document_url
+            from app.models.document import Document
+            doc = session.get(Document, r.document_id)
+            label = r.invoice_number or f"the {r.utility_type.value} bill for {r.period_label}"
+            open_item(session, area="money", kind=UTILITY_CHECK, ref=ref,
+                      title=f"A bill doesn't add up ({r.utility_type.value}): {label}",
+                      why=("It is not on the Utilities page yet. " + (r.check_reason or "")
+                           + " Open the paper to compare; if the paper itself is right as read, say so; otherwise "
+                             "the Hub reads it again."),
+                      evidence_url=(document_url(doc) if doc is not None else None) or f"/financials/utilities/{r.utility_type.value}",
+                      options=[{"value": READ_AGAIN, "label": "Read it again"},
+                               {"value": APPROVE, "label": "It's right as read"}])
+
+    def stamp(ref: str) -> tuple:
+        r = session.get(UtilityReading, int(ref.split(":")[1]))
+        return (APPROVED if r is None or r.check_status != CHECK_FAILED or r.accepted_at else DISCARDED), None, None
+    _close_gone(session, UTILITY_CHECK, refs, stamp)
+
+
+def _answer_utility_check(session: Session, item: ReviewItem, answer: str, remember: bool, by: Optional[str]) -> str:
+    from app.models.utility_reading import UtilityReading
+    from app.services.utility_store import accept
+    reading = session.get(UtilityReading, int(item.ref.split(":")[1]))
+    if reading is None:
+        raise ReviewError("Nothing was changed.", "This bill's reading no longer exists (the paper was deleted or "
+                          "read again).", "Reload the page to see what is still waiting.")
+    if answer == APPROVE:
+        accept(session, reading, by)
+        return APPROVED
+    reading.reread_requested = True        # the "Utility bills read again" job reads it within a few minutes
+    session.add(reading)
+    return DISCARDED
+
+
+HANDLERS[UTILITY_CHECK] = _answer_utility_check
+
+
 PRODUCERS: list[Callable[[Session], None]] = [_ai_rules, _to_check_lines, _statement_mismatches, _merchants,
                                                _health, _health_conditions, _health_follow_ups, _health_outlines, _health_tests,
                                                _health_doubts,
-                                               _same_person]
+                                               _same_person, _utility_checks]
 
 
 @dataclass

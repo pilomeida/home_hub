@@ -5,6 +5,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session
 
+from app.auth import current_email
 from app.db import get_session
 from app.problems import Problem, notice_problem, refusal_response
 from app.services.budget_service import get_budget_overview, set_budget
@@ -24,7 +25,8 @@ async def health():
 @router.get("/")
 async def home(request: Request, session: Session = Depends(get_session)):
     """Home (PLAN step 10c): Ask first, Money this month, Coming up, Waiting for you."""
-    return templates.TemplateResponse(request, "home.html", {"home": home_data(session, date.today())})
+    return templates.TemplateResponse(request, "home.html",
+                                      {"home": home_data(session, date.today(), viewer=current_email(request))})
 
 
 @router.get("/overview")

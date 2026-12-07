@@ -38,6 +38,7 @@ from app.services.position_store import (
     detach_positions, process_loan_history_document, process_positions_document,
 )
 from app.services.taxonomy import path_label
+from app.services.utility_store import clear_reading_children, store_reading
 from app.services.todo_engine import generate_todo_for_transaction
 from app.services.wiki_engine import ingest_into_wiki
 
@@ -150,6 +151,7 @@ class FinancialsHandler(CategoryHandler):
         transactions = session.exec(select(Transaction).where(Transaction.document_id == document.id)).all()
         ids = [t.id for t in transactions]
         for reading in session.exec(select(UtilityReading).where(UtilityReading.document_id == document.id)).all():
+            clear_reading_children(session, reading.id)       # its lines and meter readings first (PLAN step 17)
             session.delete(reading)
         for check in session.exec(select(StatementCheck).where(StatementCheck.document_id == document.id)).all():
             session.delete(check)
@@ -247,28 +249,8 @@ async def read_bill(session: Session, document: Document) -> Document:
     if utility is not None:
         try:
             detail = await extract_utility_detail(document.file_path, utility.value)
-            reading = UtilityReading(
-                document_id=document.id,
-                utility_type=utility,
-                period_label=detail.period_label,
-                billing_period_start=detail.billing_period_start,
-                billing_period_end=detail.billing_period_end,
-                invoice_number=detail.invoice_number,
-                consumption_value=detail.consumption_value,
-                consumption_unit=detail.consumption_unit,
-                cost_total=transaction.amount,
-                cost_per_unit=(
-                    transaction.amount / detail.consumption_value
-                    if detail.consumption_value
-                    else None
-                ),
-                energy_cost=detail.energy_cost,
-                power_cost=detail.power_cost,
-                fees_taxes_cost=detail.fees_taxes_cost,
-                vat_cost=detail.vat_cost,
-            )
-            session.add(reading)
-            session.commit()
+            # every line, meter reading and check (PLAN step 17); a failed check waits on "Waiting for you"
+            store_reading(session, document, utility, detail, transaction.amount)
         except Exception as exc:
             # Utility detail is enrichment, not a requirement: a failure here
             # must not affect the bill's own Transaction/Document outcome —

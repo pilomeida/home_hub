@@ -59,7 +59,12 @@ def test_earnings_leave_out_moves_between_own_accounts(session):
     assert earnings.now == 3000.0
 
 
-def test_money_out_that_is_not_spending_is_named_on_home(client, session):
+def test_money_out_that_is_not_spending_is_named_on_home(client, session, monkeypatch):
+    class _Today(date):                       # Home shows the current month; the test's month is November 2026
+        @classmethod
+        def today(cls):
+            return TODAY
+    monkeypatch.setattr("app.routers.dashboard.date", _Today)
     _month(session)
     _, spending = money_this_month(session, TODAY)
     assert spending.left_out == [("loan instalments", 900.0), ("moves between your own accounts", 300.0)]

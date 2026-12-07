@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Optional
 
@@ -340,32 +340,48 @@ async def _read_statement(content_block: dict, gateway=None) -> ExtractedStateme
         raise StatementExtractionError(f"Could not parse statement extraction response: {exc}") from exc
 
 
-_UTILITY_DETAIL_SYSTEM_PROMPT = """You extract consumption and cost-breakdown \
-detail from a utility bill document (electricity, water, or telecom). \
-Respond with ONLY a JSON object, no prose, matching this shape exactly:
+_UTILITY_DETAIL_SYSTEM_PROMPT = """You read a utility bill (electricity, water, or telecom) and copy out \
+every charge line, the meter readings and the totals exactly as printed. Respond with ONLY a JSON object, no \
+prose, matching this shape:
 
 {
-  "period_label": "YYYY-MM — the calendar month holding the majority of \
-days in this bill's billing period",
+  "period_label": "YYYY-MM — the calendar month holding the majority of days in this bill's billing period",
   "billing_period_start": "YYYY-MM-DD or null",
   "billing_period_end": "YYYY-MM-DD or null",
   "invoice_number": "string or null",
-  "consumption_value": "number or null — the metered consumption amount \
-(e.g. kWh for electricity, m3 for water, GB for telecom)",
-  "consumption_unit": "string or null — the unit for consumption_value, \
-e.g. kWh, m3, GB",
-  "energy_cost": "number or null — the energy/consumption cost component, \
-before power/fees/VAT, if the bill itemizes it separately",
-  "power_cost": "number or null — a fixed power/capacity charge component, \
-if the bill itemizes it separately",
-  "fees_taxes_cost": "number or null — other fees and taxes, if itemized \
-separately from VAT",
-  "vat_cost": "number or null — VAT/tax component, if itemized separately"
+  "supplier": "string or null — who issued the bill",
+  "consumption_value": "number or null — the consumption the bill states, if it states one figure",
+  "consumption_unit": "string or null — e.g. kWh, m3, GB",
+  "lines": [
+    {"kind": "one of: consumption | network | consumption_charge | fixed | network_fixed | social_discount | \
+levy | fee | other",
+     "description": "the line's text as printed",
+     "period_start": "YYYY-MM-DD or null", "period_end": "YYYY-MM-DD or null",
+     "quantity": "number or null", "unit": "kWh | day | month | m3 | ... or null",
+     "unit_price": "number or null — before VAT", "amount": "number — before VAT, negative for a discount",
+     "vat_rate": "number or null — 0.06 for 6%, 0.23 for 23%"}
+  ],
+  "meter_readings": [
+    {"date": "YYYY-MM-DD", "band": "single | peak | mid | off_peak", "value": "number",
+     "source": "real | estimate | customer or null"}
+  ],
+  "total_ex_vat": "number or null — the bill's total before VAT",
+  "vat": [{"rate": "number, e.g. 0.06", "amount": "number"}],
+  "total": "number or null — the bill's total to pay, VAT included",
+  "vs_regulated": "number or null — what the bill says this bill cost compared with the regulated tariff: \
+positive if dearer (encargo suplementar), negative if cheaper (poupança)"
 }
 
-period_label is required — always determine it even if other fields are \
-uncertain. Use null liberally for any other field the bill doesn't clearly \
-itemize; do not guess or approximate a value that isn't actually shown."""
+Line kinds: consumption = the price per unit used (energy, water), including an all-in price; network = network \
+access charged per unit used (Acesso às redes); consumption_charge = other per-unit charges (regulation costs, \
+system costs, social tariff funding); fixed = contracted power or fixed term; network_fixed = the networks' part of \
+contracted power when printed as its own line; social_discount = social tariff discounts; levy = audiovisual \
+contribution, DGEG fee, excise tax (IEC) and similar; fee = admin fees; other = anything else.
+
+Copy every line, also when the bill repeats a charge for two sub-periods because a price changed mid-period: each \
+sub-period is its own line. A meter reading row with values for several bands gives one entry per band. Copy \
+numbers as printed (use a dot for decimals); never add, merge, round or guess. period_label is required; use null \
+for anything the bill does not show."""
 
 _UTILITY_SCHEMA = {
     "type": "object",
@@ -375,18 +391,50 @@ _UTILITY_SCHEMA = {
         "billing_period_start": {"type": ["string", "null"], "format": "date"},
         "billing_period_end": {"type": ["string", "null"], "format": "date"},
         "invoice_number": {"type": ["string", "null"]},
+        "supplier": {"type": ["string", "null"]},
         "consumption_value": {"type": ["number", "null"]},
         "consumption_unit": {"type": ["string", "null"]},
-        "energy_cost": {"type": ["number", "null"]},
-        "power_cost": {"type": ["number", "null"]},
-        "fees_taxes_cost": {"type": ["number", "null"]},
-        "vat_cost": {"type": ["number", "null"]},
+        "lines": {"type": "array", "items": {"type": "object", "required": ["kind", "description", "amount"],
+                  "properties": {"kind": {"type": "string"}, "description": {"type": "string"},
+                                 "period_start": {"type": ["string", "null"]}, "period_end": {"type": ["string", "null"]},
+                                 "quantity": {"type": ["number", "null"]}, "unit": {"type": ["string", "null"]},
+                                 "unit_price": {"type": ["number", "null"]}, "amount": {"type": "number"},
+                                 "vat_rate": {"type": ["number", "null"]}}}},
+        "meter_readings": {"type": "array", "items": {"type": "object", "required": ["date", "band", "value"],
+                           "properties": {"date": {"type": "string"}, "band": {"type": "string"},
+                                          "value": {"type": "number"}, "source": {"type": ["string", "null"]}}}},
+        "total_ex_vat": {"type": ["number", "null"]},
+        "vat": {"type": "array", "items": {"type": "object", "properties": {"rate": {"type": "number"},
+                                                                             "amount": {"type": "number"}}}},
+        "total": {"type": ["number", "null"]},
+        "vs_regulated": {"type": ["number", "null"]},
     },
 }
 
 
 class UtilityDetailExtractionError(ReadingError):
     pass
+
+
+@dataclass
+class ExtractedBillLine:
+    kind: str
+    description: str
+    period_start: Optional[date]
+    period_end: Optional[date]
+    quantity: Optional[float]
+    unit: Optional[str]
+    unit_price: Optional[float]
+    amount: float
+    vat_rate: Optional[float]
+
+
+@dataclass
+class ExtractedMeterReading:
+    read_on: date
+    band: str
+    value: float
+    source: Optional[str]
 
 
 @dataclass
@@ -397,46 +445,88 @@ class ExtractedUtilityDetail:
     invoice_number: Optional[str]
     consumption_value: Optional[float]
     consumption_unit: Optional[str]
-    energy_cost: Optional[float]
-    power_cost: Optional[float]
-    fees_taxes_cost: Optional[float]
-    vat_cost: Optional[float]
+    energy_cost: Optional[float] = None
+    power_cost: Optional[float] = None
+    fees_taxes_cost: Optional[float] = None
+    vat_cost: Optional[float] = None
+    supplier: Optional[str] = None
+    lines: list = field(default_factory=list)              # ExtractedBillLine
+    meter_readings: list = field(default_factory=list)     # ExtractedMeterReading
+    total_ex_vat: Optional[float] = None
+    vat: dict = field(default_factory=dict)                # rate -> amount
+    total: Optional[float] = None
+    vs_regulated: Optional[float] = None
+
+
+_LINE_KINDS = ("consumption", "network", "consumption_charge", "fixed", "network_fixed", "social_discount", "levy",
+               "fee", "other")
+_BANDS = {"single": "single", "simples": "single", "peak": "peak", "ponta": "peak", "mid": "mid", "cheias": "mid",
+          "off_peak": "off_peak", "off-peak": "off_peak", "vazio": "off_peak"}
+
+
+def _rate(v) -> Optional[float]:
+    r = number(v)
+    if r is None:
+        return None
+    return round(r / 100, 4) if r > 1 else r          # "23" and "0.23" both mean 23%
 
 
 async def extract_utility_detail(
     file_path: str, utility_type: str, gateway=None
 ) -> ExtractedUtilityDetail:
-    """Extract consumption + cost-breakdown detail from a utility bill
-    document. Enrichment only — callers must treat failure as non-fatal to
-    the underlying bill's own processing."""
+    """Every line, meter reading and total of a utility bill, copied as printed. The AI only copies; the sums and
+    the checks are code (app/services/utility_check.py, Q1). Callers treat a failure as non-fatal to the bill."""
     gw = gateway or get_gateway()
     content_block = build_content_block(file_path)
 
     result = await gw.run(
         VISION_EXTRACTION,
         _UTILITY_DETAIL_SYSTEM_PROMPT,
-        f"Extract the {utility_type} consumption/cost detail as JSON.",
+        f"Copy out this {utility_type} bill as JSON.",
         attachments=[content_block],
         response_schema=_UTILITY_SCHEMA,
     )
 
     try:
         data = json.loads(strip_json_fences(result.text))
+        lines = []
+        for raw in data.get("lines") or []:
+            kind = str(raw.get("kind") or "other").strip().lower()
+            amount = number(raw.get("amount"))
+            if amount is None:
+                raise ValueError(f"a line has no amount: {raw.get('description')!r}")
+            lines.append(ExtractedBillLine(
+                kind=kind if kind in _LINE_KINDS else "other", description=str(raw.get("description") or "").strip(),
+                period_start=_parse_date(raw.get("period_start")), period_end=_parse_date(raw.get("period_end")),
+                quantity=number(raw.get("quantity")), unit=(raw.get("unit") or None),
+                unit_price=number(raw.get("unit_price")), amount=amount, vat_rate=_rate(raw.get("vat_rate"))))
+        meters = []
+        for raw in data.get("meter_readings") or []:
+            when, value = _parse_date(raw.get("date")), number(raw.get("value"))
+            band = _BANDS.get(str(raw.get("band") or "").strip().lower())
+            if when is None or value is None or band is None:
+                continue                                   # an unreadable row is left out; the meter check then says so
+            meters.append(ExtractedMeterReading(read_on=when, band=band, value=value, source=raw.get("source")))
+        vat = {}
+        for raw in data.get("vat") or []:
+            r, a = _rate(raw.get("rate")), number(raw.get("amount"))
+            if r is not None and a is not None:
+                vat[r] = vat.get(r, 0.0) + a
         return ExtractedUtilityDetail(
             period_label=data["period_label"],
             billing_period_start=_parse_date(data.get("billing_period_start")),
             billing_period_end=_parse_date(data.get("billing_period_end")),
             invoice_number=data.get("invoice_number"),
-            consumption_value=(
-                number(data.get("consumption_value"))
-            ),
+            consumption_value=number(data.get("consumption_value")),
             consumption_unit=data.get("consumption_unit"),
-            energy_cost=(number(data.get("energy_cost"))),
-            power_cost=(number(data.get("power_cost"))),
-            fees_taxes_cost=(
-                number(data.get("fees_taxes_cost"))
-            ),
-            vat_cost=(number(data.get("vat_cost"))),
+            energy_cost=number(data.get("energy_cost")),
+            power_cost=number(data.get("power_cost")),
+            fees_taxes_cost=number(data.get("fees_taxes_cost")),
+            vat_cost=number(data.get("vat_cost")),
+            supplier=data.get("supplier"),
+            lines=lines, meter_readings=meters,
+            total_ex_vat=number(data.get("total_ex_vat")), vat=vat, total=number(data.get("total")),
+            vs_regulated=number(data.get("vs_regulated")),
         )
     except (IndexError, AttributeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         raise UtilityDetailExtractionError(f"Could not parse utility detail response: {exc}") from exc

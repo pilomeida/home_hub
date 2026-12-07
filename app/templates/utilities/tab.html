@@ -8,6 +8,9 @@
   <a href="/financials/utilities/water" class="{{ 'active' if active_tab == 'water' else '' }}">Water</a>
   <a href="/financials/utilities/telecom" class="{{ 'active' if active_tab == 'telecom' else '' }}">Telecom</a>
 </nav>
+{% if held %}
+<p class="hint">{{ held }} {{ "bill isn't" if held == 1 else "bills aren't" }} shown yet: {{ "its" if held == 1 else "their" }} lines don't add up or don't match the meter readings. <a href="/waiting?area=money">See {{ "it" if held == 1 else "them" }} on Waiting for you ›</a></p>
+{% endif %}
 
 {% if readings %}
 <table>

@@ -14,7 +14,7 @@ and dates, the **wiki** for standing facts (each with its sources, its subject a
 papers** for the long tail. A kind of paper gets its own reader only once the same exact question keeps being asked
 about it.
 
-**Now (2026-11-28):** step 15 is built and live; its first run on a purchase waits for Pedro to approve the CREATE order (#278) or the AEG invoice (#100) in the Inbox; steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Nothing is scheduled next. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
+**Now (2026-12-07):** step 17 and 18a–g built and tested, to deploy; then the live electricity bills read again (FA CO25/618 must show 893 kWh). Step 15 is built and live; its first run on a purchase waits for Pedro to approve the CREATE order (#278) or the AEG invoice (#100) in the Inbox; steps 1 to 14 are done; step 12 landed 2026-11-24 with the 199 filed papers renamed. Next: step 16 (Electricity shows only electricity), then the rest of 18 (the electricity review every quarter, first run 2027-03-29), all added 2026-12-07, not started. Step 9 D12 is parked until Pedro uploads new Health papers (section 3). What waits on Pedro is in section 2: the 69 Inbox papers to approve on their new cards, and Rute's Santander access to renew.
 
 **How this file is kept (Pedro, 2026-11-19).** This is the live document that rules execution, updated as work
 happens, not afterwards: a new task is written in before it starts; a change to a task is edited into its entry,
@@ -133,6 +133,77 @@ Done when: on a made-up Hub, an order confirmation for an air fryer gets its man
 policy filed under the air fryer, Ask answers "how long can I return it?" from them, and after the return date the
 return policy is out of use with its note.
 
+**Step 16 — Electricity shows only electricity (found 2026-12-07 in the 24-month electricity analysis, Pedro: add
+it), S.** Since 2024-12-07 the Electricity category holds €4,922 of Coopérnico lines, but the bank paid Coopérnico
+€3,055 in 24 debits: the 15 lines read from the bills (each settled by its debit) seem to be counted beside the debits.
+It also holds about €2,650 that is not electricity: 20 generic "Pag Serviços" Multibanco payments (€1,728), Payshop,
+Eupago - Expandim, "Débito Direto Via Direta" (€96.26), and three DUC state-collection transfers. One of these has a
+merchant named "Electricity Bill Payment (DUC)" (€309.18, 2026-08-31). To do: (a) check whether Overview and the budgets
+count a bill line and the debit that settled it twice; if so, count each payment once. (b) Give each wrong line its real
+category: a Multibanco payment by its entity number (`ref_payment-entities`, then the rule from step 2); a DUC
+transfer to the State (taxes); and rename that DUC merchant. (c) A merchant whose name says what a line is for does not
+decide its category on its own. Done when: Electricity for 2024-12 → 2026-12 adds up to the 24 Coopérnico debits
+(€3,055.04), and nothing in it is anyone but Coopérnico. Not started.
+
+**Step 17 — A utility bill split in two by a price change is read whole (found 2026-12-07 in the electricity analysis,
+Pedro: add it), S.** The Coopérnico bill FA CO25/618 (26/11–25/12/2024) has two runs of lines because prices changed
+on 02/12. The Hub kept only the second run: 714 kWh, but the bill and the meter say 893 kWh. The reader
+(`extract_utility_detail`) asks the AI for one consumption figure and nothing checks it. Claude's choices (2026-12-07,
+per Q1, the AI reads and code checks): consumption is the sum of every consumption line on the bill, across all
+sub-periods; code checks it against the difference between the meter readings printed on the bill, and checks that
+the parts add up to the bill's total. A bill that fails either check goes to the review queue, not straight into
+Utilities. The parsed bill that is wrong is fixed by a "Read again". Done when: FA CO25/618 reads 893 kWh, and a
+made-up bill whose two runs of lines disagree with its meter readings is sent to review. ◐ 2026-12-07: built with 18a (one change): the reader copies every line (each sub-period apart), the meter readings per band and the printed totals into `utility_bill_lines` / `utility_meter_readings`; `app/services/utility_check.py` adds them up (consumption against the meters; lines against the total before VAT; VAT per rate; the printed total against the bill's amount; quantity × price per line); a bill that fails is held off Utilities and waits on Waiting for you with "Read it again" (done by the `utility_rereads` job at the paper's level) or "It's right as read" (who and when kept). Tests: FA CO25/618 read through the real reader gives 893 kWh; its second run alone fails with 714 against 893 and is held (`tests/test_utility_bill_lines.py`). Left: deploy, then read the live electricity bills again and check FA CO25/618 shows 893 kWh. (Also fixed in passing: `test_answers_agree` used today's month, so it broke when December came.)
+
+**Step 18 — The electricity review, every quarter (Pedro, 2026-12-07), L.** The 24-month electricity analysis
+of 2026-12-07 runs again by itself each quarter, the first in late March 2027 (then late June, September, December).
+It follows the same steps, principles and checks, and ends with a heads-up for Pedro that stays until he says he has
+gone through it. Context: Pedro is moving from Coopérnico to EDP Digital 20% (2026-12-07); the offer documents he
+shared are kept in `~/Documents/Electricity/EDP Digital 20 - offer documents/` (ficha and price table, both dated
+2026-01-14); he will send the bills to the Hub as they come. What each run does, as on 2026-12-07:
+1. Every electricity bill, Inbox ones included; missing bills named.
+2. Every line of every bill read and checked: lines add up to the printed total, kWh to the meter readings; a bill
+   that fails goes to review (step 17's checks).
+3. Use: kWh by month, season and band (peak, mid, off-peak), the off-peak share.
+4. Charges: total, each part of the bill, price per kWh and per day, the social discount.
+5. Against the regulated tariff, with a running total.
+6. The market: ERSE's list of offers and the suppliers' own documents refreshed; lock-in, how long a price holds, how
+   long a discount lasts and who qualifies, checked again; each offer priced on our real bills by the same rebuild,
+   which must reproduce our own supplier's bills to the cent; the best one is the benchmark.
+7. Our pattern against the assumptions: single-rate against two-rate (break-even about 44% off-peak on EDP Digital;
+   we were at 34% over 24 months, 31.5% in 2026), the social tariff kept, still eligible, and the end of EDP's 20%
+   discount (12 months after the switch, then about €1,250 a year for us at full price).
+8. Caveats stated plainly: what is an estimate, what is missing, which prices are not known.
+Pedro's choices (2026-12-07): each quarter a new Slides deck like "Our electricity, 24 months"
+(https://claude.ai/artifact/N4ZSYKSP6oLqpC8eTHauvd); the workbook `~/Documents/Electricity/electricity-2024-11_to_2026-10.xlsx`
+added to, not replaced; the heads-up is his and goes away only when he acknowledges it.
+Claude's choices (2026-12-07):
+- The bills are read in the Hub, not by a second parser: utility bills now get their own lines (supplier energy,
+  networks, levies, power, social discount, VAT, meter readings), because the same questions are now asked of them
+  every quarter (S4); the AI reads and code checks (Q1, Q2); the lines are derived and can be rebuilt from the
+  bill (Q4). One reader for any supplier's layout, EDP included, with no per-supplier code (S4).
+- The figures are code in the repository, from the stored lines and the dated offer data, so a fresh agent can rerun
+  and check them (Q10, W3); the parts that need judgment (reading new offer documents, the wording of the deck) are
+  done by Claude and checked by code: an offer's prices must reproduce the example its own ficha gives (as
+  €44.14/month for 225 kWh on 6.9 kVA did for EDP) before they are used (Q1).
+- Regulated figure: the one printed on the bill where there is one (Coopérnico's); where there is none, computed from
+  ERSE's regulated prices, the computation first checked against the 19 Coopérnico bills that print it (Q2).
+  Coopérnico stays a benchmark only if its monthly prices are published; otherwise it is dropped with a note.
+- The quarterly run is a scheduled Claude task on Pedro's computer (the deck is a claude.ai artifact and the workbook
+  lives on his computer, neither reachable from the server). The Hub knows when each quarter is due: if no review
+  has landed 7 days after, Problems says so, with what to do (Q5, Q6, Q8).
+- The heads-up is a Hub card on Home for Pedro, with links to the deck and workbook and a short summary; one Telegram
+  message when it is ready; the card stays until Pedro presses "I've gone through it", and the Hub keeps who and
+  when (Review and decide remembers). Pedro may change any of these.
+- Cost (Q7): a few gateway readings per bill (about 3 bills a quarter) and one Claude run a quarter; no new account.
+Slices: 18a utility bill lines read and checked (after step 17); 18b the review's figures as code, with its tests on
+made-up bills built by the production reader; 18c offers as dated data with the ficha check, priced by the rebuild;
+18d regulated figure computed and checked; 18e outputs: workbook rows added and the new deck; 18f the Hub heads-up
+with its acknowledgement and the missed-run Problem; 18g the quarterly schedule, first run 2027-03-29. 18a ◐ 2026-12-07 with step 17 (same change).
+Done when: on a made-up Hub with three EDP bills, a run adds the quarter to a copy of the workbook, builds a deck,
+raises the heads-up, and the heads-up goes only when acknowledged; and a quarter with no run shows on Problems.
+◐ 2026-12-07, built and tested, not yet deployed: 18b `app/services/electricity_review.py` (each bill's figures from its lines, VAT rounded per rate as a bill does, the rebuild that must give the printed total, re-pricing that keeps the social discount and levies, seasons, gaps, held and unread bills, break-even off-peak share); 18c `app/services/electricity_offers.py` and `app/data/electricity_offers/2026-01-14-edp-digital-20.json` (EDP's prices give its ficha's four examples to the cent: a 30.4-day month, before VAT); 18d the regulated figure day by day from dated ERSE prices, used only when it matches what the bills print within €0.50; 18e `scripts/electricity_review.py compute` (the review as JSON, only bill figures leave the server) and `tools/electricity_review/add_quarter_to_workbook.py` (a sheet per quarter, a line on Summary, a copy kept first); the deck is built by the run from that JSON, modelled on the 2026-12-07 deck; 18f `electricity_reviews` table, `land`, a Home card only its reader sees, "I've gone through it" (refused for anyone else), one Telegram notice, and the daily `electricity_review_watch` job (Problems 7 days after a due date with no review); 18g the scheduled task "Electricity review, every quarter" on Pedro's computer (every Monday of Mar/Jun/Sep/Dec at 10:00, runs only on the last one, from 2027-03-29), following `tools/electricity_review/RUN.md`. Left: deploy; ERSE's regulated prices and the other offers are gathered by the first run (2027-03-29); the EDP switch date from Pedro (for when the 20% ends).
+
 ---
 
 ## 2. Waiting on Pedro
@@ -140,6 +211,8 @@ Each needs his hands or his call; nothing in section 1 waits on them unless it s
 brackets); tick off here when done.
 | What | Unblocks |
 |---|---|
+| Move electricity to EDP Digital 20% (online only, in Rute's name as holder: the CPE from a bill, NIF, direct debit and e-invoice; ask that the social tariff carries over); tell Claude the switch date; send the EDP contract papers and each bill to the Hub as they come (2026-12-07) | Step 18: the discount's end date (12 months after the switch) and the first quarterly review |
+| Electricity bills: approve the two Coopérnico bills in the Inbox (#271 Sep 2026, #273 Oct 2026); download from the Coopérnico customer area the five bills the Hub has never had (periods ending 2025-01-25, 2025-05-25, 2025-10-25, 2025-11-25, 2025-12-25) and send them in; ask Coopérnico why the Feb 2026 bill FA CO26/11 957 (€100.24) was debited at €91.64 on 2026-04-08; check what happens now the contract's end date (2026-12-06) has passed (2026-12-07) | The Utilities page and the kWh history complete for 24 months |
 | Approve the CREATE air-fryer order (#278) and the AEG invoice (#100) in the Inbox: the first House purchases, so step 15 looks for their manuals, warranty terms and return policies within the hour; then look at what it filed on the House page (2026-11-28) | Step 15 seen working |
 | Look at what step 12 did: the 69 Inbox papers on their new cards (approve each; the AEG invoice no longer needs an item name), and a few renamed papers on Papers (each shows "came in as" its old name) (2026-11-24) | Step 12 seen by Pedro |
 | Renew Rute's Santander access; ask her to look for a card/data-sharing setting in her Santander app (her card 5990 is not returned) (2026-11-03) | Her card in the feed; else her monthly statements stay the route |

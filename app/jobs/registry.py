@@ -43,6 +43,56 @@ class JobDef:
     long: bool = False
 
 
+async def _run_electricity_review_watch(session: Session, trigger: str) -> JobOutcome:
+    """PLAN step 18f: a quarter whose electricity review has not landed 7 days after it was due shows on Problems."""
+    from datetime import date
+    from app.problems import record_problem
+    from app.services import electricity_reviews as er
+    late = er.missed(session, date.today())
+    for quarter, due in late:
+        record_problem(session, area=er.AREA, ref=f"electricity-review:{quarter}", problem=er.missed_problem(quarter, due))
+    if late:
+        return JobOutcome("partial", "No electricity review landed for " + ", ".join(q for q, _ in late)
+                          + "; it is on the Problems page.")
+    quarter, due = er.current_quarter(date.today())
+    return JobOutcome("ok", f"Every electricity review due so far has landed; the next, {quarter}, is due {due.isoformat()}.")
+
+
+async def _run_utility_rereads(session: Session, trigger: str) -> JobOutcome:
+    """PLAN step 17: utility bills a person asked to have read again ("Waiting for you"), read again at their level."""
+    from app.models.document import Document
+    from app.models.utility_reading import CHECK_FAILED, UtilityReading
+    from app.privacy.scope import privacy_scope
+    from app.problems import Problem, record_problem
+    from app.services.utility_store import read_again
+    rows = list(session.exec(select(UtilityReading).where(UtilityReading.reread_requested == True)))  # noqa: E712
+    done, failed, still = 0, [], 0
+    for reading in rows:
+        document = session.get(Document, reading.document_id)
+        try:
+            with privacy_scope(session, document.category, document.paper_kind):
+                again = await read_again(session, reading)
+            done += 1
+            still += again.check_status == CHECK_FAILED
+        except Exception as exc:                 # noqa: BLE001 — one bill's failure must not stop the others
+            session.rollback()
+            reading = session.get(UtilityReading, reading.id)
+            reading.reread_requested = False      # back on "Waiting for you" with the old reading
+            session.add(reading)
+            session.commit()
+            failed.append(document.filename)
+            record_problem(session, area="Money", ref=f"utility-reread:{reading.id}", problem=Problem(
+                f"The bill {document.filename} was not read again.",
+                f"The AI reading failed ({str(exc)[:160]}).",
+                "It is back on Waiting for you with its old reading; press Read it again to try once more."))
+    if not rows:
+        return JobOutcome("ok", "No utility bill was waiting to be read again.")
+    text = f"{done} utility bill(s) read again; {still} still don't add up and wait on Waiting for you."
+    if failed:
+        return JobOutcome("partial", text + f" Not read again: {', '.join(failed)} (see Problems).")
+    return JobOutcome("ok", text)
+
+
 async def _run_item_papers(session: Session, trigger: str) -> JobOutcome:
     """PLAN step 15: papers found online for what was bought; return papers and warranty terms past their date out."""
     from app.categories.house.item_papers import run_once
@@ -165,6 +215,19 @@ JOBS: dict[str, JobDef] = {
                     "low. Then the search is brought up to date.",
         default=Spec(kind="every_n_minutes", every_n=60),
         run=_run_paper_text, quiet_when_ok=True, long=True),
+    "utility_rereads": JobDef(
+        key="utility_rereads", label="Utility bills read again",
+        description="Reads again, at their own privacy level, the utility bills someone asked to have read again on Waiting "
+                    "for you (a bill whose lines did not add up). When none is waiting it does nothing.",
+        default=Spec(kind="every_n_minutes", every_n=5),
+        run=_run_utility_rereads, quiet_when_ok=True),
+    "electricity_review_watch": JobDef(
+        key="electricity_review_watch", label="Electricity review, every quarter",
+        description="Each quarter's electricity review is made on Pedro's computer (due the last Monday of March, June, "
+                    "September and December, the first on 2027-03-29). This checks each day that it has landed; 7 days "
+                    "after a quarter is due with no review, the Problems page says so.",
+        default=Spec(kind="daily", time_of_day="09:15"),
+        run=_run_electricity_review_watch),
     "item_papers": JobDef(
         key="item_papers", label="Papers for what was bought",
         description="For each item bought (on a House invoice or order), goes online and files its manual, its warranty terms, "
