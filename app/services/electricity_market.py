@@ -106,21 +106,55 @@ async def _search(client, queries: list[str]) -> list:
     return results[:10]
 
 
-async def _read(client, gateway, url: str, system: str, ask: str) -> dict:
-    """The page read by the AI: a PDF as it is, a web page as its text."""
+def _pdf_text(content: bytes) -> str:
+    try:
+        import io
+        from pypdf import PdfReader
+        return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(content)).pages)
+    except Exception:                    # noqa: BLE001 — an unreadable PDF is sent as a file instead
+        return ""
+
+
+def relevant(text: str, power: float, size: int = MAX_PAGE_CHARS) -> str:
+    """A long document cut to the parts around our contracted power ("6,9 kVA"), so the prices for it are what the
+    AI reads (ERSE's tariff publications run to hundreds of pages)."""
+    if len(text) <= size:
+        return text
+    import re
+    marks = {f"{power:g}".replace(".", ","), f"{power:g}"}
+    spots = sorted({m.start() for m in re.finditer("|".join(re.escape(x) for x in marks), text)})
+    if not spots:
+        return text[:size]
+    keep, last_end, window = [], -1, 2500
+    for i in spots:
+        start, end = max(0, i - window), min(len(text), i + window)
+        if start <= last_end:
+            keep[-1] = (keep[-1][0], end)
+        else:
+            keep.append((start, end))
+        last_end = end
+    return "\n…\n".join(text[a:b] for a, b in keep)[:size]
+
+
+async def _read(client, gateway, url: str, system: str, ask: str, power: float = 6.9) -> dict:
+    """The page read by the AI: its text (a PDF's own text when it has one, cut to the parts about our power when
+    long); a PDF with no text layer is sent as a file."""
     from app.channels.email_paper import html_to_text, tidy
     from app.services.document_input import build_content_block
     page = await client.download(url)
     if page.content[:5] == b"%PDF-" or "pdf" in page.content_type.lower():
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "page.pdf"
-            path.write_bytes(page.content)
-            return await _ask(gateway, system, ask, attachment=build_content_block(str(path)), max_tokens=1500)
-    body = page.content.decode("utf-8", "replace")
-    text = (html_to_text(body) if "<" in body[:2000] else tidy(body)) or tidy(await client.page_text(url))
+        text = _pdf_text(page.content)
+        if len(text.strip()) < 300:
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "page.pdf"
+                path.write_bytes(page.content)
+                return await _ask(gateway, system, ask, attachment=build_content_block(str(path)), max_tokens=1500)
+    else:
+        body = page.content.decode("utf-8", "replace")
+        text = (html_to_text(body) if "<" in body[:2000] else tidy(body)) or tidy(await client.page_text(url))
     if not text.strip():
         return {}
-    return await _ask(gateway, system, f"{ask}\n\nThe page ({page.url}):\n{text[:MAX_PAGE_CHARS]}", max_tokens=1500)
+    return await _ask(gateway, system, f"{ask}\n\nThe page ({page.url}):\n{relevant(text, power)}", max_tokens=1500)
 
 
 # --- what code accepts -----------------------------------------------------------------------------------------------
@@ -219,7 +253,7 @@ async def find_offer(supplier: dict, client, gateway, today: date, power: float)
         raise ValueError("none of the pages found is its ficha or price table")
     url = results[choice].url
     answer = await _read(client, gateway, url, _OFFER_SYSTEM.format(power=f"{power:g}"),
-                         f"Supplier: {supplier['name']}. Copy out the offer as JSON.")
+                         f"Supplier: {supplier['name']}. Copy out the offer as JSON.", power)
     if not answer:
         raise ValueError(f"the page found ({url}) could not be read")
     return offer_from(answer, supplier, url, today, power)
@@ -237,7 +271,7 @@ async def find_regulated(client, gateway, today: date, power: float) -> tuple[li
         raise ValueError("none of the pages found prints them")
     url = results[choice].url
     answer = await _read(client, gateway, url, _REGULATED_SYSTEM.format(power=f"{power:g}"),
-                         "Copy out the regulated prices as JSON.")
+                         "Copy out the regulated prices as JSON.", power)
     return regulated_from(answer, today), url
 
 

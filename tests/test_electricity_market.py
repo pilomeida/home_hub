@@ -106,3 +106,10 @@ async def test_a_gateway_outage_stops_the_survey_so_nothing_lands_with_offers_mi
     with pytest.raises(market.MarketUnavailable, match="Sol's offer \\(the AI gateway answered 503\\)"):
         await market.survey(web({"https://sol.example/ficha": "Sol Casa", "https://erse.example/ficha": "ERSE"}),
                             outage, TODAY)
+
+
+def test_a_long_document_is_cut_to_the_parts_about_our_power():
+    text = "x" * 50_000 + " Potência 6,9 kVA: 0,3300 €/dia; energia 0,1500 €/kWh " + "y" * 50_000
+    cut = market.relevant(text, 6.9)
+    assert "6,9 kVA: 0,3300 €/dia" in cut and len(cut) < 6_000
+    assert market.relevant("short", 6.9) == "short"
