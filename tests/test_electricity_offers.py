@@ -79,3 +79,10 @@ async def test_an_example_with_vat_is_checked_with_or_without_the_levies(session
                        "VAT (€49.48 with the levies too), on the VAT of our bill of 2024-12.")
     [failure] = eo.check(_offer({"kwh_month": 225, "total_month": 46.10, "vat_included": True}))
     assert "includes VAT, and no bill of ours shows how VAT is applied" in failure
+
+
+def test_an_example_on_a_30_day_month_also_matches():
+    # Luzboa's ficha (2026-12-08): 0.12 × 100 + 0.40 × 30 = 24.00 (24.16 on a 30.4-day month)
+    assert eo.check(_offer({"kwh_month": 100, "total_month": 24.00})) == []
+    assert eo.check(_offer({"kwh_month": 100, "total_month": 24.16})) == []
+    assert eo.check(_offer({"kwh_month": 100, "total_month": 24.08})) != []

@@ -17,7 +17,8 @@ from typing import Optional
 from app.services.electricity_review import Offer
 
 OFFERS_DIR = Path(__file__).resolve().parent.parent / "data" / "electricity_offers"
-DAYS_PER_MONTH = 30.4          # the month the fichas normalizadas use for their examples
+DAYS_PER_MONTH = 30.4          # the month most fichas normalizadas use for their examples
+MONTHS = (30.4, 30.0)          # some (Luzboa's, 2026-12-08) use a 30-day month; an example may match either
 CENT = 0.01
 VAT_TOLERANCE = 0.05           # euros: an example with VAT rounds each part its own way (PLAN step 18i)
 
@@ -68,21 +69,21 @@ def tax_rules(bills: list) -> Optional[TaxRules]:
 
 
 def example_month_with_vat(prices: dict, kwh_month: float, rules: TaxRules, off_peak_share: Optional[float] = None,
-                           levies: bool = False) -> float:
+                           levies: bool = False, days: float = DAYS_PER_MONTH) -> float:
     """A ficha's month with VAT (and the levies, when `levies`), on our bill's rules: the reduced rate on the first
     kWh of the month (the daily allowance over 30.4 days), the normal rate on the rest, the power at its rate."""
-    energy = example_month(prices, kwh_month, off_peak_share) - prices["per_day"] * DAYS_PER_MONTH
-    reduced_kwh = min(kwh_month, rules.reduced_kwh_per_day * DAYS_PER_MONTH)
+    energy = example_month(prices, kwh_month, off_peak_share, days) - prices["per_day"] * days
+    reduced_kwh = min(kwh_month, rules.reduced_kwh_per_day * days)
     by_rate: dict = {}
 
     def add(rate, amount):
         by_rate[rate] = by_rate.get(rate, 0.0) + amount
     add(rules.reduced_rate, energy * reduced_kwh / kwh_month if kwh_month else 0.0)
     add(rules.normal_rate, energy * (kwh_month - reduced_kwh) / kwh_month if kwh_month else 0.0)
-    add(rules.power_rate, prices["per_day"] * DAYS_PER_MONTH)
+    add(rules.power_rate, prices["per_day"] * days)
     if levies:
         for levy in rules.levies:
-            add(levy.vat, levy.price * {"day": DAYS_PER_MONTH, "kwh": kwh_month, "month": 1}[levy.per])
+            add(levy.vat, levy.price * {"day": days, "kwh": kwh_month, "month": 1}[levy.per])
     return round(sum(v * (1 + r) for r, v in by_rate.items()), 2)
 
 
@@ -118,7 +119,8 @@ class OfferDoc:
         return Offer(label, per_day=p["per_day"], per_kwh=dict(p["per_kwh"]))
 
 
-def example_month(prices: dict, kwh_month: float, off_peak_share: Optional[float] = None) -> float:
+def example_month(prices: dict, kwh_month: float, off_peak_share: Optional[float] = None,
+                  days: float = DAYS_PER_MONTH) -> float:
     per_kwh = prices["per_kwh"]
     if "single" in per_kwh:
         energy = per_kwh["single"] * kwh_month
@@ -126,7 +128,7 @@ def example_month(prices: dict, kwh_month: float, off_peak_share: Optional[float
         if off_peak_share is None:
             raise ValueError("a two-rate example needs the off-peak share the ficha assumes")
         energy = kwh_month * (off_peak_share * per_kwh["off_peak"] + (1 - off_peak_share) * per_kwh["on_peak"])
-    return round(energy + prices["per_day"] * DAYS_PER_MONTH, 2)
+    return round(energy + prices["per_day"] * days, 2)
 
 
 def check(doc: OfferDoc, rules: Optional[TaxRules] = None) -> list[str]:
@@ -146,15 +148,16 @@ def check(doc: OfferDoc, rules: Optional[TaxRules] = None) -> list[str]:
                 failures.append(f"{doc.name}: its example for {ex['kwh_month']:g} kWh a month includes VAT, and no "
                                 "bill of ours shows how VAT is applied, so it cannot be checked.")
                 continue
-            got = [example_month_with_vat(prices, ex["kwh_month"], rules, ex.get("off_peak_share"), levies=lv)
-                   for lv in (False, True)]
+            got = [example_month_with_vat(prices, ex["kwh_month"], rules, ex.get("off_peak_share"), levies=lv, days=d)
+                   for d in MONTHS for lv in (False, True)]
             if min(abs(g - ex["total_month"]) for g in got) > VAT_TOLERANCE:
                 failures.append(f"{doc.name}: for {ex['kwh_month']:g} kWh a month the ficha says "
                                 f"€{ex['total_month']:.2f} with VAT, but its prices give €{got[0]:.2f} with VAT "
                                 f"(€{got[1]:.2f} with the levies too), on the VAT of our bill of {rules.from_bill}.")
             continue
-        got = example_month(prices, ex["kwh_month"], ex.get("off_peak_share"))
-        if abs(got - ex["total_month"]) > CENT:
+        options = [example_month(prices, ex["kwh_month"], ex.get("off_peak_share"), d) for d in MONTHS]
+        got = options[0]
+        if min(abs(g - ex["total_month"]) for g in options) > CENT:
             failures.append(f"{doc.name}: for {ex['kwh_month']:g} kWh a month the ficha says €{ex['total_month']:.2f}, "
                             f"but its prices give €{got:.2f}.")
     return failures

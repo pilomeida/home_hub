@@ -69,7 +69,8 @@ def compute(session: Session, payload: dict, today: date) -> dict:
     for doc, ours in docs:
         failures = eo.check(doc, rules)
         if failures:
-            problems += failures + [f"{doc.name} is left out: its prices do not give its own ficha's examples."]
+            problems += failures + [f"{doc.name} is left out: its prices do not give its own ficha's examples"
+                                    + (f" ({doc.url})." if doc.url else ".")]
             continue
         usable.append((doc, doc.offer("discounted"), ours))
         if doc.full and doc.discount_months:
