@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Electricity review {{ review.quarter }} — Home & Family{% endblock %}
 {% block content %}
-{% macro eur(v) %}{% if v < 0 %}−{% endif %}€{{ "{:,.2f}".format(v|abs) }}{% endmacro %}
+{% macro eur(v) %}{% if v < 0 %}−{% endif %}{{ (v|abs)|money }}{% endmacro %}
 <h1>Our electricity, {{ review.quarter }}</h1>
 <p>The Hub's quarterly review of every electricity bill, landed {{ review.landed_at.date().isoformat() }}. Every figure is worked out from the bills; the offers were found online and checked against their own price sheets.</p>
 
@@ -19,14 +19,14 @@
 {% else %}
 <div class="grid2">
   <section class="card"><div class="card-h"><span>kWh, bill by bill</span><span class="card-r">{{ "{:,.0f}".format(p.kwh) }} kWh in all</span></div>{{ p.kwh_chart }}</section>
-  <section class="card"><div class="card-h"><span>What each bill cost</span><span class="card-r">€{{ "{:,.2f}".format(p.cost) }} in all</span></div>{{ p.cost_chart }}</section>
+  <section class="card"><div class="card-h"><span>What each bill cost</span><span class="card-r">{{ (p.cost)|money }} in all</span></div>{{ p.cost_chart }}</section>
 </div>
 
 <div class="grid2">
   <section class="card flush">
     <div class="card-h pad"><span>The seasons</span></div>
     <table class="tbl"><thead><tr><th>Season</th><th class="num">Bills</th><th class="num">kWh</th><th class="num">Cost</th><th class="num">A bill, on average</th></tr></thead>
-    <tbody>{% for s in p.seasons %}<tr><td>{{ s.name|capitalize }}</td><td class="num">{{ s.bills }}</td><td class="num">{{ "{:,.0f}".format(s.kwh) }}</td><td class="num">€{{ "{:,.2f}".format(s.cost) }}</td><td class="num">€{{ "{:,.2f}".format(s.per_bill) }}</td></tr>{% endfor %}</tbody></table>
+    <tbody>{% for s in p.seasons %}<tr><td>{{ s.name|capitalize }}</td><td class="num">{{ s.bills }}</td><td class="num">{{ "{:,.0f}".format(s.kwh) }}</td><td class="num">{{ (s.cost)|money }}</td><td class="num">{{ (s.per_bill)|money }}</td></tr>{% endfor %}</tbody></table>
   </section>
   <section class="card flush">
     <div class="card-h pad"><span>Where the money goes</span></div>
@@ -39,7 +39,7 @@
   <section class="card">
     <div class="card-h"><span>The social tariff</span></div>
     {% if p.social.bills %}
-    <p>The social tariff took €{{ "{:,.2f}".format(-p.social.total) }} off {{ p.social.bills }} of {{ p.social.of }} bills{% if p.social.on_last %}, and it is still on the latest bill{% else %}. <strong>It is not on the latest bill</strong>: ask the supplier why{% endif %}.</p>
+    <p>The social tariff took {{ (-p.social.total)|money }} off {{ p.social.bills }} of {{ p.social.of }} bills{% if p.social.on_last %}, and it is still on the latest bill{% else %}. <strong>It is not on the latest bill</strong>: ask the supplier why{% endif %}.</p>
     {% else %}<p>None of these bills has the social tariff discount.</p>{% endif %}
   </section>
   <section class="card">
@@ -66,9 +66,9 @@
   <table class="tbl"><thead><tr><th>Offer</th><th class="num">These bills would have cost</th><th class="num">Against what we paid</th><th class="num">A year</th><th>Terms</th></tr></thead>
   <tbody>{% for o in p.offers %}<tr>
     <td>{% if o.url %}<a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.name }}</a>{% else %}{{ o.name }}{% endif %}{% if o.ours %} <span class="chip">ours</span>{% endif %}</td>
-    <td class="num">€{{ "{:,.2f}".format(o.total) }}</td>
-    <td class="num">{% if o.vs_paid >= 0 %}€{{ "{:,.2f}".format(o.vs_paid) }} less{% else %}€{{ "{:,.2f}".format(-o.vs_paid) }} more{% endif %}</td>
-    <td class="num">{% if o.a_year >= 0 %}€{{ "{:,.2f}".format(o.a_year) }} less{% else %}€{{ "{:,.2f}".format(-o.a_year) }} more{% endif %}</td>
+    <td class="num">{{ (o.total)|money }}</td>
+    <td class="num">{% if o.vs_paid >= 0 %}{{ (o.vs_paid)|money }} less{% else %}{{ (-o.vs_paid)|money }} more{% endif %}</td>
+    <td class="num">{% if o.a_year >= 0 %}{{ (o.a_year)|money }} less{% else %}{{ (-o.a_year)|money }} more{% endif %}</td>
     <td class="sub">{% if o.discount_months and not o.after_discount %}discount for {{ o.discount_months }} months; {% endif %}{% if o.lock_in_months %}lock-in {{ o.lock_in_months }} months; {% else %}no lock-in; {% endif %}{{ o.conditions|join("; ") }}{% if o.priced_on %} (prices of {{ o.priced_on }}){% endif %}</td>
   </tr>{% endfor %}</tbody></table>
   {% if p.two_rate %}<p class="hint">{{ p.two_rate }}</p>{% endif %}
