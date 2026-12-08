@@ -28,6 +28,11 @@ PER_DAY = (0.05, 2.0)            # € a day before VAT: anything outside is a m
 PER_KWH = (0.02, 0.60)           # € a kWh before VAT
 
 
+class MarketUnavailable(Exception):
+    """The AI gateway could not read the pages found (a supplier outage, a spending cap): nothing is landed, the
+    job tries again the next day rather than land a review with offers missing for a passing reason."""
+
+
 @dataclass
 class Market:
     offers: list = field(default_factory=list)          # dicts in the shape of electricity_offers/*.json
@@ -238,22 +243,33 @@ async def find_regulated(client, gateway, today: date, power: float) -> tuple[li
 
 async def survey(client, gateway, today: date) -> Market:
     """Every supplier's offer and the regulated prices; what could not be found is said, never guessed. Raises
-    SearchNotConfigured when the gateway cannot search at all (nothing can be looked at)."""
+    SearchNotConfigured when the gateway cannot search at all, and MarketUnavailable when it could not read the pages
+    (nothing is landed either way; the job tries again the next day)."""
+    from app.llm_gateway import GatewayError
     from app.services.web_search import SearchNotConfigured, WebError
     market = load_market()
     power = float(market["power_kva"])
     out = Market()
-    for supplier in market["suppliers"]:
+    unavailable: list[str] = []
+
+    async def attempt(what: str, find):
         try:
-            out.offers.append(await find_offer(supplier, client, gateway, today, power))
+            return await find()
         except SearchNotConfigured:
             raise
+        except GatewayError as exc:
+            unavailable.append(f"{what} (the AI gateway answered {exc.status})")
         except (ValueError, WebError) as exc:
-            out.problems.append(f"{supplier['name']}'s offer was not found online: {exc}")
-    try:
-        out.regulated, out.regulated_url = await find_regulated(client, gateway, today, power)
-    except SearchNotConfigured:
-        raise
-    except (ValueError, WebError) as exc:
-        out.problems.append(f"ERSE's regulated prices were not found online: {exc}")
+            out.problems.append(f"{what} {'were' if what.endswith('prices') else 'was'} not found online: {exc}")
+        return None
+
+    for supplier in market["suppliers"]:
+        offer = await attempt(f"{supplier['name']}'s offer", lambda s=supplier: find_offer(s, client, gateway, today, power))
+        if offer is not None:
+            out.offers.append(offer)
+    found = await attempt("ERSE's regulated prices", lambda: find_regulated(client, gateway, today, power))
+    if found is not None:
+        out.regulated, out.regulated_url = found
+    if unavailable:
+        raise MarketUnavailable("; ".join(unavailable))
     return out

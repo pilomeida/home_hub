@@ -95,3 +95,14 @@ def test_regulated_rows_are_checked():
         market.regulated_from({"rows": []}, TODAY)
     with pytest.raises(ValueError, match="not a price"):
         market.regulated_from({"rows": [{"start": "2027-01-01", "per_day": 33, "per_kwh": {"single": 0.15}}]}, TODAY)
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_outage_stops_the_survey_so_nothing_lands_with_offers_missing(monkeypatch):
+    from app.llm_gateway import GatewayError
+    _supplied(monkeypatch, SOL)
+    outage = FakeGateway(errors=[GatewayError(503, '{"detail":"OpenRouter didn\'t respond","code":"supplier_unavailable"}')],
+                         responder=gateway({"Supplier: Sol": SOL_READ}).__dict__["_responder"])
+    with pytest.raises(market.MarketUnavailable, match="Sol's offer \\(the AI gateway answered 503\\)"):
+        await market.survey(web({"https://sol.example/ficha": "Sol Casa", "https://erse.example/ficha": "ERSE"}),
+                            outage, TODAY)

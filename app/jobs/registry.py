@@ -51,6 +51,7 @@ async def _run_electricity_review(session: Session, trigger: str) -> JobOutcome:
     from app.problems import Problem, record_problem
     from app.services import electricity_reviews as er
     from app.services.electricity_quarter import due_quarter, run_due
+    from app.services.electricity_market import MarketUnavailable
     from app.services.web_search import SearchNotConfigured, WebError
     today = date.today()
     late = er.missed(session, today)
@@ -70,8 +71,9 @@ async def _run_electricity_review(session: Session, trigger: str) -> JobOutcome:
         return JobOutcome("failed", problem.text)
     try:
         ran = await run_due(session, today, for_email=reader)
-    except (SearchNotConfigured, WebError) as exc:
+    except (SearchNotConfigured, WebError, MarketUnavailable) as exc:
         why = ("the AI gateway (llmsel) answered that it cannot search the web" if isinstance(exc, SearchNotConfigured)
+               else f"the AI could not read some pages found: {exc}" if isinstance(exc, MarketUnavailable)
                else f"the web search failed ({exc})")
         problem = Problem(f"The electricity review for {due[0]} was not made today.",
                           f"The offers could not be looked at online: {why}.",

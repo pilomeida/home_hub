@@ -31,8 +31,19 @@ async def main() -> None:
     args = parser.parse_args()
     from app.config import settings
     from app.db import engine
+    from app.services.electricity_market import MarketUnavailable
     from app.services.electricity_quarter import run_due
+    from app.services.web_search import SearchNotConfigured, WebError
     today = date.today()
+    try:
+        await _run(args, settings, engine, run_due, today)
+    except SearchNotConfigured:
+        sys.exit("Not run: the AI gateway answered that it cannot search the web.")
+    except (MarketUnavailable, WebError) as exc:
+        sys.exit(f"Not run: the offers could not be looked at online ({exc}); nothing landed. Try again later.")
+
+
+async def _run(args, settings, engine, run_due, today) -> None:
     with Session(engine) as session:
         if args.step == "rehearse":
             year, q = today.year, (today.month - 1) // 3 + 1
