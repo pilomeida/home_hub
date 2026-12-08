@@ -1,15 +1,9 @@
-"""PLAN step 18e: the quarter is added to the workbook (Pedro: added to, not replaced), from the review JSON the Hub
-computes, on a made-up workbook with a Summary sheet."""
-
-import importlib.util
-from pathlib import Path
+"""PLAN step 18e/18h: the Hub adds each quarter to the workbook it keeps (Pedro: added to, not replaced), from the
+figures it computed, and keeps a copy of the workbook as it was that quarter for the review page's download."""
 
 from openpyxl import Workbook, load_workbook
 
-spec = importlib.util.spec_from_file_location(
-    "add_quarter", Path(__file__).resolve().parent.parent / "tools" / "electricity_review" / "add_quarter_to_workbook.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+from app.services import electricity_workbook as mod
 
 BILL = {"period": "2027-01", "start": "2027-01-01", "end": "2027-01-31", "supplier": "EDP", "days": 31, "kwh": 420,
         "off_peak_share": None, "energy": 56.15, "networks": 0, "other_per_kwh": 0, "power": 14.33,
@@ -22,7 +16,7 @@ REVIEW = {"computed_on": "2027-03-29", "since": None, "bills": [BILL, {**BILL, "
 
 
 def _workbook(tmp_path):
-    p = tmp_path / "e.xlsx"
+    p = tmp_path / "workbook.xlsx"
     wb = Workbook()
     wb.active.title = "Summary"
     wb["Summary"]["A1"] = "Electricity"
@@ -30,11 +24,12 @@ def _workbook(tmp_path):
     return p
 
 
-def test_a_quarter_is_added_with_formulas_and_a_backup_and_a_rerun_replaces_it(tmp_path):
+def test_a_quarter_is_added_with_formulas_and_a_copy_and_a_rerun_replaces_it(tmp_path):
     p = _workbook(tmp_path)
-    backup = mod.add_quarter(REVIEW, "2027-Q1", p)
-    assert backup.exists() and load_workbook(backup).sheetnames == ["Summary"]
+    copy = mod.add_quarter(REVIEW, "2027-Q1", tmp_path)
+    assert copy == tmp_path / "workbook-2027-Q1.xlsx" and load_workbook(copy).sheetnames == ["Summary", "2027-Q1"]
     wb = load_workbook(p)
+    assert wb.calculation.fullCalcOnLoad                     # the formulas are worked out when it is opened
     ws = wb["2027-Q1"]
     assert [ws.cell(4, c).value for c in (1, 6, 15, 17)] == ["Billing month", "kWh", "Charged (€)", "Method check"]
     assert ws["A5"].value == "2027-01" and ws["F5"].value == 420 and ws["F5"].font.color.rgb.endswith("0000FF")
@@ -44,8 +39,14 @@ def test_a_quarter_is_added_with_formulas_and_a_backup_and_a_rerun_replaces_it(t
     summary = wb["Summary"]
     rows = [r for r in range(1, summary.max_row + 1) if (summary.cell(r, 1).value or "").startswith("2027-Q1")]
     assert len(rows) == 1 and summary.cell(rows[0], 3).value == "='2027-Q1'!O7"
-    mod.add_quarter(REVIEW, "2027-Q1", p)
+    mod.add_quarter(REVIEW, "2027-Q1", tmp_path)
     wb = load_workbook(p)
     assert wb.sheetnames.count("2027-Q1") == 1
     assert len([r for r in range(1, wb["Summary"].max_row + 1)
                 if (wb["Summary"].cell(r, 1).value or "").startswith("2027-Q1")]) == 1
+
+
+def test_with_no_workbook_yet_the_hub_starts_one(tmp_path):
+    copy = mod.add_quarter(REVIEW, "2027-Q2", tmp_path / "electricity")
+    wb = load_workbook(copy)
+    assert wb.sheetnames == ["Summary", "2027-Q2"] and wb["Summary"]["A1"].value.startswith("Electricity")

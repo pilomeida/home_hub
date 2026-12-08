@@ -341,7 +341,8 @@ async def _read_statement(content_block: dict, gateway=None) -> ExtractedStateme
 
 
 _UTILITY_DETAIL_SYSTEM_PROMPT = """You read a utility bill (electricity, water, or telecom) and copy out \
-every charge line, the meter readings and the totals exactly as printed. Respond with ONLY a JSON object, no \
+every charge line, the meter readings and the totals exactly as printed. A line is one charge with its own amount; \
+never copy a subtotal, a section total or a heading's total as a line (e.g. "Consumo" summing the lines under it). Respond with ONLY a JSON object, no \
 prose, matching this shape:
 
 {

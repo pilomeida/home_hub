@@ -5,6 +5,7 @@ adds them up. Consumption is the sum of every consumption line; it must match th
 add up to the printed totals. A bill that fails waits on "Waiting for you" and stays off the Utilities page until
 a person accepts it or asks for it to be read again."""
 
+import copy
 from datetime import date
 
 import pytest
@@ -43,6 +44,30 @@ async def test_fa_co25_618_reads_893_kwh_across_both_runs_of_lines_and_passes_ev
     assert len(lines) == 18 and len(meters) == 6
     assert {l.period_start for l in lines if l.kind == "consumption"} == {date(2024, 11, 26), date(2024, 12, 2)}
     assert shown(reading)
+
+
+@pytest.mark.asyncio
+async def test_a_section_subtotal_copied_as_a_line_is_set_aside(session, tmp_path, levels_not_binding):
+    # the live re-read of 2026-12-08 copied "Consumo €196.08", the subtotal heading a section, as an 11th line
+    response = copy.deepcopy(FA_CO25_618)
+    response["lines"].insert(10, {"kind": "other", "description": "Consumo", "period_start": None, "period_end": None,
+                                  "quantity": None, "unit": "kWh", "unit_price": None, "amount": 196.08, "vat_rate": None})
+    reading = store_reading(session, _doc(session, tmp_path), UtilityType.ELECTRICITY,
+                            await read_bill(response, tmp_path), 257.76)
+    assert (reading.consumption_value, reading.check_status) == (893, CHECK_OK)
+    lines = session.exec(select(UtilityBillLine).where(UtilityBillLine.reading_id == reading.id)).all()
+    assert len(lines) == 18 and "Consumo" not in [l.description for l in lines]
+
+
+@pytest.mark.asyncio
+async def test_lines_that_are_not_exactly_the_excess_are_not_set_aside(session, tmp_path, levels_not_binding):
+    response = copy.deepcopy(FA_CO25_618)
+    for amount in (100.00, 50.00):
+        response["lines"].append({"kind": "other", "description": "Consumo", "quantity": None, "unit": None,
+                                  "unit_price": None, "amount": amount, "vat_rate": None})
+    reading = store_reading(session, _doc(session, tmp_path), UtilityType.ELECTRICITY,
+                            await read_bill(response, tmp_path), 257.76)
+    assert reading.check_status == CHECK_FAILED and "€150.00 apart" in reading.check_reason
 
 
 @pytest.mark.asyncio

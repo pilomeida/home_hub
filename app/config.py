@@ -42,6 +42,7 @@ class Settings:
     HUB_IMAP_PASSWORD: str = os.environ.get("HUB_IMAP_PASSWORD") or ""
     HUB_TELEGRAM_BOT_TOKEN: str = os.environ.get("HUB_TELEGRAM_BOT_TOKEN") or ""
     HUB_REMINDER_TELEGRAM_NAME: str = os.environ.get("HUB_REMINDER_TELEGRAM_NAME") or "Pedro"
+    HUB_ELECTRICITY_REVIEW_FOR: str = os.environ.get("HUB_ELECTRICITY_REVIEW_FOR") or ""   # the review's reader (step 18h)
     PRIVACY_TERMS: str = os.environ.get("HUB_PRIVACY_TERMS") or ""   # "ADDRESS:...;POLICY:..." extra values to hide
     PUBLIC_BASE_URL: str = os.environ.get("PUBLIC_BASE_URL") or "https://hub.cdafamily.casa"
 

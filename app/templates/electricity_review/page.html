@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Electricity review {{ review.quarter }} — Home & Family{% endblock %}
+{% block content %}
+{% macro eur(v) %}{% if v < 0 %}−{% endif %}€{{ "{:,.2f}".format(v|abs) }}{% endmacro %}
+<h1>Our electricity, {{ review.quarter }}</h1>
+<p>The Hub's quarterly review of every electricity bill, landed {{ review.landed_at.date().isoformat() }}. Every figure is worked out from the bills; the offers were found online and checked against their own price sheets.</p>
+
+{% for a in p.alerts %}
+<div class="msg"><div class="what">Check this first.</div><div class="why">{{ a }}</div></div>
+{% endfor %}
+
+<section class="card tint2">
+  <div class="card-h"><span>In short</span>{% if review.workbook_file %}<a class="card-r" href="/electricity-review/{{ review.id }}/workbook">Download the workbook ›</a>{% endif %}</div>
+  <p>{{ review.summary }}</p>
+</section>
+
+{% if p.empty %}
+<div class="empty">No bill could be used for this review, so there is nothing to compare.</div>
+{% else %}
+<div class="grid2">
+  <section class="card"><div class="card-h"><span>kWh, bill by bill</span><span class="card-r">{{ "{:,.0f}".format(p.kwh) }} kWh in all</span></div>{{ p.kwh_chart }}</section>
+  <section class="card"><div class="card-h"><span>What each bill cost</span><span class="card-r">€{{ "{:,.2f}".format(p.cost) }} in all</span></div>{{ p.cost_chart }}</section>
+</div>
+
+<div class="grid2">
+  <section class="card flush">
+    <div class="card-h pad"><span>The seasons</span></div>
+    <table class="tbl"><thead><tr><th>Season</th><th class="num">Bills</th><th class="num">kWh</th><th class="num">Cost</th><th class="num">A bill, on average</th></tr></thead>
+    <tbody>{% for s in p.seasons %}<tr><td>{{ s.name|capitalize }}</td><td class="num">{{ s.bills }}</td><td class="num">{{ "{:,.0f}".format(s.kwh) }}</td><td class="num">€{{ "{:,.2f}".format(s.cost) }}</td><td class="num">€{{ "{:,.2f}".format(s.per_bill) }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="card flush">
+    <div class="card-h pad"><span>Where the money goes</span></div>
+    <table class="tbl"><thead><tr><th>Part of the bill</th><th class="num">Amount</th><th class="num">Share</th></tr></thead>
+    <tbody>{% for x in p.parts %}<tr><td>{{ x.label }}</td><td class="num">{{ eur(x.amount) }}</td><td class="num">{{ "{:.1%}".format(x.share) }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-h"><span>The social tariff</span></div>
+    {% if p.social.bills %}
+    <p>The social tariff took €{{ "{:,.2f}".format(-p.social.total) }} off {{ p.social.bills }} of {{ p.social.of }} bills{% if p.social.on_last %}, and it is still on the latest bill{% else %}. <strong>It is not on the latest bill</strong>: ask the supplier why{% endif %}.</p>
+    {% else %}<p>None of these bills has the social tariff discount.</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-h"><span>The price</span></div>
+    {% if p.price %}<p>On the latest bill ({{ p.price.period }}): €{{ "%.4f"|format(p.price.per_kwh) }} a kWh and €{{ "%.4f"|format(p.price.per_day) }} a day, before VAT.{% if p.price.average_per_kwh %} Everything included, we paid €{{ "%.4f"|format(p.price.average_per_kwh) }} a kWh over all the bills.{% endif %}</p>{% endif %}
+  </section>
+</div>
+
+<section class="card flush">
+  <div class="card-h pad"><span>Against the regulated tariff</span><span class="card-r">above zero: we paid more than the regulated tariff</span></div>
+  {% if p.regulated %}
+  <table class="tbl"><thead><tr><th>Bill</th><th class="num">This bill</th><th class="num">Running total</th><th>From</th></tr></thead>
+  <tbody>{% for r in p.regulated %}<tr><td>{{ r.period }}</td><td class="num">{{ eur(r.vs_regulated) }}</td><td class="num">{{ eur(r.running) }}</td><td>{{ r.source }}</td></tr>{% endfor %}</tbody></table>
+  {% if p.regulated_note %}<p class="hint">{{ p.regulated_note }}</p>{% endif %}
+  {% else %}<p class="hint">No bill prints its difference to the regulated tariff and ERSE's prices could not be used, so this cannot be shown.</p>{% endif %}
+</section>
+
+{% if p.ahead %}
+<section class="card tint1"><div class="card-h"><span>What is ahead</span></div><p>{{ p.ahead }}</p></section>
+{% endif %}
+
+<section class="card flush">
+  <div class="card-h pad"><span>The options, priced on our own bills</span><span class="card-r">cheapest first</span></div>
+  <table class="tbl"><thead><tr><th>Offer</th><th class="num">These bills would have cost</th><th class="num">Against what we paid</th><th class="num">A year</th><th>Terms</th></tr></thead>
+  <tbody>{% for o in p.offers %}<tr>
+    <td>{% if o.url %}<a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.name }}</a>{% else %}{{ o.name }}{% endif %}{% if o.ours %} <span class="chip">ours</span>{% endif %}</td>
+    <td class="num">€{{ "{:,.2f}".format(o.total) }}</td>
+    <td class="num">{% if o.vs_paid >= 0 %}€{{ "{:,.2f}".format(o.vs_paid) }} less{% else %}€{{ "{:,.2f}".format(-o.vs_paid) }} more{% endif %}</td>
+    <td class="num">{% if o.a_year >= 0 %}€{{ "{:,.2f}".format(o.a_year) }} less{% else %}€{{ "{:,.2f}".format(-o.a_year) }} more{% endif %}</td>
+    <td class="sub">{% if o.discount_months and not o.after_discount %}discount for {{ o.discount_months }} months; {% endif %}{% if o.lock_in_months %}lock-in {{ o.lock_in_months }} months; {% else %}no lock-in; {% endif %}{{ o.conditions|join("; ") }}{% if o.priced_on %} (prices of {{ o.priced_on }}){% endif %}</td>
+  </tr>{% endfor %}</tbody></table>
+  {% if p.two_rate %}<p class="hint">{{ p.two_rate }}</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-h"><span>What to know about these figures</span></div>
+  <ul>{% for c in p.caveats %}<li>{{ c }}</li>{% endfor %}</ul>
+  {% if p.sources %}<p class="sub">Sources: {% for name, url in p.sources %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="card tint2">
+  {% if review.acknowledged_at %}
+  <p>Gone through by {{ review.acknowledged_by }} on {{ review.acknowledged_at.date().isoformat() }}.</p>
+  {% elif mine %}
+  <form method="post" action="/electricity-review/{{ review.id }}/done">
+    <button type="submit" class="pri">I've gone through it</button>
+    <span class="sub">The card leaves Home and the reminders stop.</span>
+  </form>
+  {% else %}
+  <p class="sub">This review is for {{ review.for_email }}; only they can say they have gone through it.</p>
+  {% endif %}
+</section>
+{% endblock %}

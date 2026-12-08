@@ -70,6 +70,21 @@ def meter_consumption(meters) -> Optional[float]:
     return round(total, 3) if any_band else None
 
 
+def set_aside_subtotal(lines, total_ex_vat: Optional[float]) -> tuple[list, Optional[object]]:
+    """A section's subtotal copied as if it were a charge (e.g. "Consumo €196.08" over the energy and network lines):
+    a line with no VAT rate and no quantity whose amount is exactly what the lines come to above the printed total
+    before VAT. Only one such line, and only then, is set aside (Q1: code decides, from the bill's own total)."""
+    if total_ex_vat is None or not lines:
+        return list(lines), None
+    over = round(sum(l.amount for l in lines) - total_ex_vat, 2)
+    if over <= MONEY_TOLERANCE:
+        return list(lines), None
+    found = [l for l in lines if l.vat_rate is None and l.quantity is None and abs(l.amount - over) <= MONEY_TOLERANCE]
+    if len(found) != 1:
+        return list(lines), None
+    return [l for l in lines if l is not found[0]], found[0]
+
+
 def check_reading(lines, meters, *, total_ex_vat: Optional[float], vat: dict, total: Optional[float],
                   bill_amount: Optional[float], unit: str = "kWh") -> CheckResult:
     failures: list[str] = []

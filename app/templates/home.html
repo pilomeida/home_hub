@@ -26,13 +26,10 @@
   {% for r in home.reviews %}
   <section class="card tint2">
     <div class="card-h"><span>Electricity review, {{ r.quarter }}: ready to read</span><span class="chip">landed {{ r.landed_at.date().isoformat() }}</span></div>
+    {% for a in r.alerts %}<div class="msg"><span class="what">Check this first.</span> <span class="why">{{ a }}</span></div>{% endfor %}
     <p>{{ r.summary }}</p>
-    <p class="sub">{% if r.deck_url %}<a href="{{ r.deck_url }}" target="_blank" rel="noopener">Open the deck ›</a>{% endif %}
-      {% if r.workbook_path %} · The workbook, on your computer: {{ r.workbook_path }}{% endif %}</p>
-    <form method="post" action="/electricity-review/{{ r.id }}/done">
-      <button type="submit" class="btn pri">I've gone through it</button>
-      <span class="sub">It stays here until you press this.</span>
-    </form>
+    <p><a class="btn pri" href="/electricity-review/{{ r.id }}">Read the review ›</a>
+      <span class="sub">It stays here until you say, at the end of the review, that you have gone through it.</span></p>
   </section>
   {% endfor %}
 

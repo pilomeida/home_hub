@@ -43,19 +43,46 @@ class JobDef:
     long: bool = False
 
 
-async def _run_electricity_review_watch(session: Session, trigger: str) -> JobOutcome:
-    """PLAN step 18f: a quarter whose electricity review has not landed 7 days after it was due shows on Problems."""
+async def _run_electricity_review(session: Session, trigger: str) -> JobOutcome:
+    """PLAN step 18h: on a quarter's due day (and each day after until it lands) the Hub runs the electricity review
+    and lands it for its reader; 7 days after a due day with no review, the Problems page says so."""
     from datetime import date
-    from app.problems import record_problem
+    from app.config import settings
+    from app.problems import Problem, record_problem
     from app.services import electricity_reviews as er
-    late = er.missed(session, date.today())
+    from app.services.electricity_quarter import due_quarter, run_due
+    from app.services.web_search import SearchNotConfigured, WebError
+    today = date.today()
+    late = er.missed(session, today)
     for quarter, due in late:
         record_problem(session, area=er.AREA, ref=f"electricity-review:{quarter}", problem=er.missed_problem(quarter, due))
-    if late:
-        return JobOutcome("partial", "No electricity review landed for " + ", ".join(q for q, _ in late)
-                          + "; it is on the Problems page.")
-    quarter, due = er.current_quarter(date.today())
-    return JobOutcome("ok", f"Every electricity review due so far has landed; the next, {quarter}, is due {due.isoformat()}.")
+    due = due_quarter(session, today)
+    if due is None:
+        quarter, on = er.current_quarter(today)
+        return JobOutcome("ok", f"No electricity review is due; the next, {quarter}, is due {on.isoformat()}.")
+    reader = settings.HUB_ELECTRICITY_REVIEW_FOR.strip().lower()
+    if not reader:
+        problem = Problem(f"The electricity review for {due[0]} was not made.",
+                          "The Hub does not know whose review it is: HUB_ELECTRICITY_REVIEW_FOR is not set on the server.",
+                          "Set it to Pedro's sign-in email in the Hub's environment (docs/SYSADMIN.md); the job tries "
+                          "again the next day.")
+        record_problem(session, area=er.AREA, ref="electricity-review:no-reader", problem=problem)
+        return JobOutcome("failed", problem.text)
+    try:
+        ran = await run_due(session, today, for_email=reader)
+    except (SearchNotConfigured, WebError) as exc:
+        why = ("the AI gateway (llmsel) answered that it cannot search the web" if isinstance(exc, SearchNotConfigured)
+               else f"the web search failed ({exc})")
+        problem = Problem(f"The electricity review for {due[0]} was not made today.",
+                          f"The offers could not be looked at online: {why}.",
+                          "The job tries again tomorrow; if this stays, check the gateway's web search "
+                          "(docs/SYSADMIN.md, \"Web search\").")
+        record_problem(session, area=er.AREA, ref=f"electricity-review-run:{due[0]}", problem=problem)
+        return JobOutcome("failed", problem.text)
+    from app.problems import resolve_for
+    resolve_for(session, f"electricity-review-run:{due[0]}", by="the review landed")
+    resolve_for(session, "electricity-review:no-reader", by="the review landed")
+    return JobOutcome("partial" if late else "ok", ran.text)
 
 
 async def _run_utility_rereads(session: Session, trigger: str) -> JobOutcome:
@@ -221,13 +248,15 @@ JOBS: dict[str, JobDef] = {
                     "for you (a bill whose lines did not add up). When none is waiting it does nothing.",
         default=Spec(kind="every_n_minutes", every_n=5),
         run=_run_utility_rereads, quiet_when_ok=True),
-    "electricity_review_watch": JobDef(
-        key="electricity_review_watch", label="Electricity review, every quarter",
-        description="Each quarter's electricity review is made on Pedro's computer (due the last Monday of March, June, "
-                    "September and December, the first on 2027-03-29). This checks each day that it has landed; 7 days "
-                    "after a quarter is due with no review, the Problems page says so.",
-        default=Spec(kind="daily", time_of_day="09:15"),
-        run=_run_electricity_review_watch),
+    "electricity_review": JobDef(
+        key="electricity_review", label="Electricity review, every quarter",
+        description="On the last Monday of March, June, September and December (the first on 2027-03-29) the Hub looks "
+                    "at every electricity bill and at the offers online, prices each offer on our bills, adds the quarter "
+                    "to the workbook and puts the review on Home and Telegram until Pedro has gone through it. On other "
+                    "days it does nothing; if a review could not be made it tries again each day, and 7 days on the "
+                    "Problems page says so.",
+        default=Spec(kind="daily", time_of_day="10:00"),
+        run=_run_electricity_review, long=True),
     "item_papers": JobDef(
         key="item_papers", label="Papers for what was bought",
         description="For each item bought (on a House invoice or order), goes online and files its manual, its warranty terms, "

@@ -1,0 +1,16 @@
+{
+  "about": "Who the quarterly electricity review looks at online (PLAN step 18h). One offer per supplier, the one its own site lists for a home at 6.9 kVA; EDP, the supplier we are on, is kept in electricity_offers/ instead. Add or remove a supplier here through a normal commit.",
+  "power_kva": 6.9,
+  "suppliers": [
+    {"name": "Goldenergy", "site": "goldenergy.pt"},
+    {"name": "Endesa", "site": "endesa.pt"},
+    {"name": "Iberdrola", "site": "iberdrola.pt"},
+    {"name": "Galp", "site": "galp.com"},
+    {"name": "Repsol", "site": "repsol.pt"},
+    {"name": "Plenitude", "site": "eniplenitude.pt"},
+    {"name": "Luzboa", "site": "luzboa.pt"},
+    {"name": "Coopérnico", "site": "coopernico.org"},
+    {"name": "MEO Energia", "site": "meo.pt"}
+  ],
+  "regulated": {"name": "ERSE", "site": "erse.pt"}
+}

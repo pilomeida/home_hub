@@ -6,6 +6,7 @@ and can be rebuilt by reading it again (Q4)."""
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -16,11 +17,17 @@ from app.models.utility_reading import (
     CHECK_FAILED, CHECK_OK, UtilityBillLine, UtilityMeterReading, UtilityReading, UtilityType,
 )
 from app.services.extraction import ExtractedUtilityDetail, extract_utility_detail
-from app.services.utility_check import check_reading
+from app.services.utility_check import check_reading, set_aside_subtotal
+
+logger = logging.getLogger(__name__)
 
 
 def _fill(reading: UtilityReading, detail: ExtractedUtilityDetail, bill_amount: float) -> list:
     unit = detail.consumption_unit or ("kWh" if reading.utility_type == UtilityType.ELECTRICITY else "")
+    detail.lines, subtotal = set_aside_subtotal(detail.lines, detail.total_ex_vat)
+    if subtotal is not None:
+        logger.info("bill %s: %r (€%.2f) is a subtotal, not a charge; set aside", detail.invoice_number,
+                    subtotal.description, subtotal.amount)
     result = check_reading(detail.lines, detail.meter_readings, total_ex_vat=detail.total_ex_vat, vat=detail.vat,
                            total=detail.total, bill_amount=bill_amount, unit=unit or "units")
     reading.period_label = detail.period_label

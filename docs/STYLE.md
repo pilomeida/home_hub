@@ -53,7 +53,7 @@ only: no dark mode, no gradients, no shadows except the Who menu.
 links to its page.
 
 **Table:** a plain `<table>` in `<main>` already looks right (white, rounded, muted headers, row dividers); `.tbl`
-inside a `.card.flush` for tables that share a card. Numbers right-aligned with `.num`; a month or group row is
+inside a `.card.flush` for tables that share a card (its title `.card-h.pad`; a note under the table is a plain `p`, padded by the card). Numbers right-aligned with `.num`; a month or group row is
 `tr.mh`. Long tables keep their columns on phones by scrolling inside the card, not the page.
 
 **Form field:** a plain `input`, `select` or `textarea` already looks right (white, rounded, orange focus ring).

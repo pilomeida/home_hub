@@ -677,7 +677,7 @@ body.pv-side .paper-page { grid-template-columns: minmax(0, 1fr); } body.pv-side
   .inbox-card .pv { order: -1; }
   .pv-viewer { padding: 0; } .pv-bar, .pv-body { border-radius: 0; }
 }
-.card-h.pad { padding: var(--pad) var(--pad) 0; } .card.flush .tbl th:first-child, .card.flush .tbl td:first-child { padding-left: var(--pad); }
+.card-h.pad { padding: var(--pad) var(--pad) 0; } .card.flush > p { padding: 0 var(--pad); margin: .8rem 0 var(--pad); } .card.flush .tbl th:first-child, .card.flush .tbl td:first-child { padding-left: var(--pad); }
 /* Health paper page: a result outside its range (moved from health/detail.html) */
 .oor { color: var(--bad); font-weight: 700; white-space: nowrap; }
 tr.oor-row td { background: #FBE3DC; } tr.oor-row td:first-child { box-shadow: inset 3px 0 0 var(--bad); }

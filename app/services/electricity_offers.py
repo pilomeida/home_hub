@@ -4,7 +4,7 @@ An offer is read from its documents by Claude (judgment) and written as a JSON f
 contracted power, the discount and how long it lasts, the lock-in, the conditions, and the examples its ficha
 normalizada prints (a month's price for a given use). Code then checks that the prices give those examples to the
 cent; an offer whose prices do not is not used. The offer we are on is kept in `app/data/electricity_offers/`; the
-quarterly run passes the others it found in the same shape."""
+quarterly run finds the others online in the same shape (`electricity_market.py`)."""
 
 from __future__ import annotations
 
@@ -36,6 +36,8 @@ class OfferDoc:
     conditions: list = field(default_factory=list)
     examples: list = field(default_factory=list)
     notes: str = ""
+    started_on: Optional[str] = None     # yyyy-mm-dd we moved to this offer (the one we are on): the discount ends
+                                         # discount_months later
 
     @classmethod
     def from_dict(cls, d: dict) -> "OfferDoc":

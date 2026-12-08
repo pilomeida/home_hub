@@ -1,22 +1,17 @@
-"""Adds a quarter's electricity review to the workbook (PLAN step 18e; Pedro, 2026-12-07: added to, not replaced).
-
-Runs on Pedro's computer (the workbook lives there), from the review JSON that `scripts/electricity_review.py compute`
-printed on the Hub:
-    python tools/electricity_review/add_quarter_to_workbook.py review.json 2027-Q1 \\
-        ~/Documents/Electricity/electricity-2024-11_to_2026-10.xlsx
-It copies the workbook to `<name>.before-<quarter>.xlsx` first, then adds a sheet named after the quarter (every bill:
-its figures as read, typed in blue; totals, the method check and the differences as formulas; one column per offer)
-and one line per quarter at the foot of Summary. A quarter added before is replaced, so a rerun does not duplicate.
-Recalculate afterwards (the xlsx skill's recalc.py) so the formulas show their values."""
+"""The electricity workbook, added to each quarter by the Hub (PLAN step 18e/18h; Pedro, 2026-12-07: added to, not
+replaced). The workbook lives on the server next to the database (`data/electricity/workbook.xlsx`, started from
+Pedro's own 2026-12-07 workbook); each quarter adds a sheet named after it (every bill: its figures as read, typed in
+blue; totals, the method check and the differences as formulas; one column per offer) and one line at the foot of
+Summary, then keeps a copy of the workbook as it is then (`workbook-<quarter>.xlsx`), which the review page offers
+for download. A quarter added before is replaced, so a rerun does not duplicate. The formulas are worked out when the
+workbook is opened (Excel or LibreOffice recalculates on load)."""
 
 from __future__ import annotations
 
-import json
 import shutil
-import sys
 from pathlib import Path
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -39,10 +34,23 @@ def font(**k) -> Font:
     return Font(**{"name": ARIAL, "size": 10, **k})
 
 
-def add_quarter(review: dict, quarter: str, path: Path) -> Path:
-    backup = path.with_name(f"{path.stem}.before-{quarter}{path.suffix}")
-    shutil.copy2(path, backup)
-    wb = load_workbook(path)
+def folder() -> Path:
+    from app.config import settings
+    return Path(settings.DATABASE_PATH).parent / "electricity"
+
+
+def add_quarter(review: dict, quarter: str, where: Path | None = None) -> Path:
+    """Adds the quarter to the workbook in `where` (a new one if there is none yet) and returns the quarter's copy."""
+    where = where or folder()
+    where.mkdir(parents=True, exist_ok=True)
+    path = where / "workbook.xlsx"
+    if path.exists():
+        wb = load_workbook(path)
+    else:
+        wb = Workbook()
+        wb.active.title = "Summary"
+        wb["Summary"]["A1"] = "Electricity, a line per quarter (each quarter has its own sheet)"
+        wb["Summary"]["A1"].font = font(bold=True, size=14)
     if quarter in wb.sheetnames:
         del wb[quarter]
     ws = wb.create_sheet(quarter)
@@ -114,11 +122,8 @@ def add_quarter(review: dict, quarter: str, path: Path) -> Path:
     summary.cell(target, 2).number_format = KWH
     summary.cell(target, 3, f"='{quarter}'!{charged_total}").font = font(color="008000")
     summary.cell(target, 3).number_format = EUR
+    wb.calculation.fullCalcOnLoad = True
     wb.save(path)
-    return backup
-
-
-if __name__ == "__main__":
-    review_path, quarter, workbook = sys.argv[1], sys.argv[2], Path(sys.argv[3]).expanduser()
-    backup = add_quarter(json.loads(Path(review_path).read_text(encoding="utf-8")), quarter, workbook)
-    print(f"added {quarter} to {workbook} (the workbook before it: {backup})")
+    copy = where / f"workbook-{quarter}.xlsx"
+    shutil.copy2(path, copy)
+    return copy
