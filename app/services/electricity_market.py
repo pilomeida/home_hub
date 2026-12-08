@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import tempfile
 from dataclasses import dataclass, field
 from datetime import date
@@ -53,9 +54,10 @@ supplier's page is not it. Answer ONLY with JSON: {"pick": the number of the res
 
 _OFFER_SYSTEM = """You copy a Portuguese electricity offer for a home from its ficha normalizada or price table, for \
 a contracted power of {power} kVA. Copy only what is printed; never work a number out. If the document has several \
-offers, take the one for {power} kVA single-rate (tarifa simples), or two-rate (bi-horária) if it has no single-rate. \
-Answer ONLY with JSON:
-{{"name": the offer's name as printed, "power_kva": the contracted power the prices are for (a number),
+offers, take the one for {power} kVA single-rate (tarifa simples), or two-rate (bi-horária) if it has no single-rate; \
+prefer a fixed price to one indexed to the wholesale market. Answer ONLY with JSON:
+{{"name": the offer's name as printed, "indexed": true if its energy price follows the wholesale market (indexado, \
+OMIE), false if it is fixed, "power_kva": the contracted power the prices are for (a number),
  "priced_on": the date the prices are valid from, yyyy-mm-dd, or null,
  "discounted": {{"per_day": € a day for the power, before VAT, "per_kwh": {{"single": € a kWh}} or {{"on_peak": €, \
 "off_peak": €}}}} — the prices a new client pays now (with any discount),
@@ -63,7 +65,8 @@ Answer ONLY with JSON:
  "discount_months": how many months the discount lasts, or null,
  "lock_in_months": the months of loyalty (fidelização), 0 if none,
  "conditions": [short plain-English strings: who qualifies, direct debit, e-invoice, whether the social tariff applies],
- "examples": [{{"prices": "discounted" or "full", "kwh_month": the kWh a month of a worked example, "total_month": that \
+ "examples": [{{"prices": "discounted" for the prices a new client pays now (also when there is only one set of \
+prices), "full" for the prices without the discount, "kwh_month": the kWh a month of a worked example, "total_month": that \
 example's € a month as printed, "vat_included": true if that figure includes VAT (com IVA), false if it is before \
 VAT (sem IVA), "off_peak_share": for a two-rate example the off-peak share it assumes, as a fraction}}] — every worked \
 example the document prints; [] if it prints none}}"""
@@ -137,6 +140,9 @@ def relevant(text: str, power: float, size: int = MAX_PAGE_CHARS) -> str:
     return "\n…\n".join(text[a:b] for a, b in keep)[:size]
 
 
+PRICE = re.compile(r"\b0[,.]\d{3,}")          # a price as printed: 0,1614
+
+
 async def _read(client, gateway, url: str, system: str, ask: str, power: float = 6.9) -> dict:
     """The page read by the AI: its text (a PDF's own text when it has one, cut to the parts about our power when
     long); a PDF with no text layer is sent as a file."""
@@ -145,7 +151,7 @@ async def _read(client, gateway, url: str, system: str, ask: str, power: float =
     page = await client.download(url)
     if page.content[:5] == b"%PDF-" or "pdf" in page.content_type.lower():
         text = _pdf_text(page.content)
-        if len(text.strip()) < 300:
+        if len(text.strip()) < 300 or not PRICE.search(relevant(text, power)):     # no text, or its numbers are drawings
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "page.pdf"
                 path.write_bytes(page.content)
@@ -199,6 +205,9 @@ def offer_from(answer: dict, supplier: dict, url: str, today: date, power: float
     read_power = answer.get("power_kva")
     if isinstance(read_power, bool) or not isinstance(read_power, (int, float)) or abs(read_power - power) > 0.01:
         raise ValueError(f"the prices read are for {read_power!r} kVA, not our {power:g} kVA")
+    if answer.get("indexed") is True:
+        raise ValueError("its price is indexed to the wholesale market (OMIE), so it changes every hour; only "
+                         "fixed-price offers are compared")
     discounted = _prices(answer.get("discounted"), "current")
     full = _prices(answer["full"], "full") if answer.get("full") else None
     months = answer.get("discount_months")
@@ -212,7 +221,8 @@ def offer_from(answer: dict, supplier: dict, url: str, today: date, power: float
         kwh, total = ex.get("kwh_month"), ex.get("total_month")
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in (kwh, total)):
             continue
-        row = {"prices": ex.get("prices", "discounted"), "kwh_month": float(kwh), "total_month": float(total),
+        # an example said to use full prices, where the offer has only one set, can only use those
+        row = {"prices": ex.get("prices", "discounted") if full else "discounted", "kwh_month": float(kwh), "total_month": float(total),
                "vat_included": ex.get("vat_included") is True}
         share = ex.get("off_peak_share")
         if isinstance(share, (int, float)) and not isinstance(share, bool) and 0 < share < 1:

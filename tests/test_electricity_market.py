@@ -120,3 +120,29 @@ def test_a_price_read_as_printed_text_is_taken_as_its_number():
     assert market._number("0,1337 €", *market.PER_KWH, "x") == 0.1337
     with pytest.raises(ValueError):
         market._number("n/a", *market.PER_DAY, "x")
+
+
+def test_an_indexed_offer_is_said_and_left_out():
+    with pytest.raises(ValueError, match="indexed to the wholesale market"):
+        market.offer_from({**SOL_READ, "indexed": True}, SOL, "https://sol.example/ficha", TODAY, 6.9)
+
+
+def test_an_example_said_to_use_full_prices_uses_the_only_prices_there_are():
+    # Luzboa's ficha (2026-12-08) has one set of prices; the reader once called its example "full"
+    one = {**SOL_READ, "examples": [{"prices": "full", "kwh_month": 225, "total_month": 39.16}]}
+    offer = market.offer_from(one, SOL, "https://sol.example/ficha", TODAY, 6.9)
+    assert offer["examples"][0]["prices"] == "discounted"
+    two = {**one, "full": {"per_day": 0.50, "per_kwh": {"single": 0.15}}}
+    assert market.offer_from(two, SOL, "https://sol.example/ficha", TODAY, 6.9)["examples"][0]["prices"] == "full"
+
+
+@pytest.mark.asyncio
+async def test_a_pdf_whose_text_has_no_prices_is_sent_as_the_file(monkeypatch):
+    # Endesa's ficha (2026-12-08): the text layer has the table's headings but its numbers are drawn
+    monkeypatch.setattr(market, "_pdf_text", lambda content: "Potência 6,9 kVA Termo de potência [€/dia] " * 20)
+    fake = gateway({"Supplier: Sol": SOL_READ})
+    pdf = FakeWeb(pages={"https://sol.example/ficha.pdf": Page("https://sol.example/ficha.pdf", "application/pdf",
+                                                              b"%PDF-1.4 drawn")})
+    monkeypatch.setattr("app.services.document_input.build_content_block", lambda path: {"type": "document"})
+    await market._read(pdf, fake, "https://sol.example/ficha.pdf", "s", "Supplier: Sol", 6.9)
+    assert fake.requests[-1]["attachments"]
