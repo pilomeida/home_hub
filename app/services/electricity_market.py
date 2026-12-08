@@ -64,8 +64,9 @@ Answer ONLY with JSON:
  "lock_in_months": the months of loyalty (fidelização), 0 if none,
  "conditions": [short plain-English strings: who qualifies, direct debit, e-invoice, whether the social tariff applies],
  "examples": [{{"prices": "discounted" or "full", "kwh_month": the kWh a month of a worked example, "total_month": that \
-example's € a month BEFORE VAT, "off_peak_share": for a two-rate example the off-peak share it assumes, as a fraction}}] \
-— only examples the document prints before VAT; [] if it prints none or only with VAT}}"""
+example's € a month as printed, "vat_included": true if that figure includes VAT (com IVA), false if it is before \
+VAT (sem IVA), "off_peak_share": for a two-rate example the off-peak share it assumes, as a fraction}}] — every worked \
+example the document prints; [] if it prints none}}"""
 
 _REGULATED_SYSTEM = """You copy ERSE's regulated electricity prices for a home ("tarifas transitórias" / "tarifa \
 regulada", baixa tensão normal) for a contracted power of {power} kVA, single-rate (simples), before VAT. Copy only \
@@ -211,7 +212,8 @@ def offer_from(answer: dict, supplier: dict, url: str, today: date, power: float
         kwh, total = ex.get("kwh_month"), ex.get("total_month")
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in (kwh, total)):
             continue
-        row = {"prices": ex.get("prices", "discounted"), "kwh_month": float(kwh), "total_month": float(total)}
+        row = {"prices": ex.get("prices", "discounted"), "kwh_month": float(kwh), "total_month": float(total),
+               "vat_included": ex.get("vat_included") is True}
         share = ex.get("off_peak_share")
         if isinstance(share, (int, float)) and not isinstance(share, bool) and 0 < share < 1:
             row["off_peak_share"] = float(share)

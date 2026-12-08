@@ -65,8 +65,9 @@ def compute(session: Session, payload: dict, today: date) -> dict:
 
     docs = [(d, True) for d in eo.ours()] + [(eo.OfferDoc.from_dict(o), False) for o in payload.get("offers", [])]
     usable = []
+    rules = eo.tax_rules(review.bills)
     for doc, ours in docs:
-        failures = eo.check(doc)
+        failures = eo.check(doc, rules)
         if failures:
             problems += failures + [f"{doc.name} is left out: its prices do not give its own ficha's examples."]
             continue
