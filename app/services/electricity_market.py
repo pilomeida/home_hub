@@ -160,6 +160,11 @@ async def _read(client, gateway, url: str, system: str, ask: str, power: float =
 # --- what code accepts -----------------------------------------------------------------------------------------------
 
 def _number(value, low: float, high: float, what: str) -> float:
+    if isinstance(value, str):                         # "0.4636" or "0,4636 €" as printed
+        try:
+            value = float(value.replace("€", "").replace(",", ".").strip())
+        except ValueError:
+            pass
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
         raise ValueError(f"{what} reads {value!r}, not a price between {low} and {high}")
     return float(value)

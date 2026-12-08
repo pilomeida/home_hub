@@ -113,3 +113,10 @@ def test_a_long_document_is_cut_to_the_parts_about_our_power():
     cut = market.relevant(text, 6.9)
     assert "6,9 kVA: 0,3300 €/dia" in cut and len(cut) < 6_000
     assert market.relevant("short", 6.9) == "short"
+
+
+def test_a_price_read_as_printed_text_is_taken_as_its_number():
+    assert market._number("0.4636", *market.PER_DAY, "x") == 0.4636
+    assert market._number("0,1337 €", *market.PER_KWH, "x") == 0.1337
+    with pytest.raises(ValueError):
+        market._number("n/a", *market.PER_DAY, "x")
